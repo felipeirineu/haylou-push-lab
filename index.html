@@ -51,6 +51,11 @@ select,input[type=file]{font:inherit;font-size:16px;color:var(--ink);background:
     <label for="mtu">Tamanho de pacote (MTU)</label>
     <select id="mtu"><option value="247" selected>247 (padrão do app)</option><option value="185">185</option><option value="100">100</option><option value="23">23 (mais lento, mais seguro)</option></select>
   </div>
+  <div class="row" style="margin-top:10px">
+    <label for="slice">Tamanho do bloco</label>
+    <select id="slice"><option value="4096" selected>4 KB (padrão do app)</option><option value="10240">10 KB</option></select>
+    <label><input type="checkbox" id="fast"> envio rápido (experimental)</label>
+  </div>
   <p id="sConn" class="st">Desconectado.</p>
 </section>
 
@@ -162,7 +167,7 @@ const SF = (() => {
 
   // Máquina de envio. io = { write(bytes) -> Promise, log(msg, level), progress(done,total), stopped() -> bool }
   class Pusher {
-    constructor(io, mtu) { this.io = io; this.mtu = mtu; this.q = []; this.waiter = null; }
+    constructor(io, mtu, opts = {}) { this.io = io; this.mtu = mtu; this.maxSlice = opts.maxSlice || MAX_SLICE; this.q = []; this.waiter = null; }
     onNotify(v) {
       const r = parseNotify(v);
       this.io.log(`← ${hex(v)}`, 'rx');
@@ -195,7 +200,7 @@ const SF = (() => {
       const total = list.reduce((a, f) => a + f.data.length, 0);
       let done = 0;
       this.io.progress(0, total);
-      this.io.log(`Iniciando: ${list.length} arquivos, ${total} bytes, tipo ${type}, MTU ${this.mtu}`);
+      this.io.log(`Iniciando: ${list.length} arquivos, ${total} bytes, tipo ${type}, MTU ${this.mtu}, bloco máx ${this.maxSlice}`);
       await this.send(R.entireStart(type, PHONE_ANDROID, total), 'ENTIRE_START');
       const es = await this.expect([CMD.ENTIRE_START_RSP], 'ENTIRE_START_RSP');
       this.io.log(`Relógio: result=${es.result} maxDataLen=${es.maxDataLen} version=${es.version} blockLength=${es.blockLength} blockLeft=${es.blockLeft}`, es.result ? 'err' : 'ok');
@@ -209,7 +214,7 @@ const SF = (() => {
         if (sp.result !== 0) throw new Error('Sem espaço no relógio (código ' + sp.result + ')');
         this.io.log('Espaço confirmado', 'ok');
       }
-      let slice = Math.min(es.maxDataLen, MAX_SLICE);
+      let slice = Math.min(es.maxDataLen, this.maxSlice, 10240);
       if (this.mtu <= 23) slice = Math.min(slice, 1024);
       for (let fi = 0; fi < list.length; fi++) {
         const f = list[fi], n = Math.ceil(f.data.length / slice);
@@ -339,12 +344,14 @@ $('bSend').onclick = async () => {
   stop = false;
   $('bSend').disabled = true; $('bStop').disabled = false; $('zip').disabled = true;
   try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
-  const mtu = +$('mtu').value;
+  const mtu = +$('mtu').value, fast = $('fast').checked, maxSlice = +$('slice').value;
+  log(`Modo: ${fast ? 'rápido (sem confirmação por pacote)' : 'normal'}, bloco ${maxSlice} B`);
   const t0 = Date.now();
   const io = {
     write: async p => {
       if (!chr) throw new Error('Relógio desconectado');
-      if (chr.properties.write && chr.writeValueWithResponse) await chr.writeValueWithResponse(p);
+      if (fast && chr.properties.writeWithoutResponse && chr.writeValueWithoutResponse) await chr.writeValueWithoutResponse(p);
+      else if (chr.properties.write && chr.writeValueWithResponse) await chr.writeValueWithResponse(p);
       else if (chr.writeValueWithoutResponse) await chr.writeValueWithoutResponse(p);
       else await chr.writeValue(p);
     },
@@ -355,10 +362,10 @@ $('bSend').onclick = async () => {
       st('sSend', `${pc.toFixed(0)}% · ${(d / 1024).toFixed(0)} de ${(t / 1024).toFixed(0)} kB · ${s.toFixed(0)} s`);
     }
   };
-  pusher = new SF.Pusher(io, mtu);
+  pusher = new SF.Pusher(io, mtu, { maxSlice });
   try {
     await pusher.push(files);
-    st('sSend', `Concluído em ${((Date.now() - t0) / 1000).toFixed(0)} s. Veja o relógio!`, 'ok');
+    const secs = (Date.now() - t0) / 1000; st('sSend', `Concluído em ${secs.toFixed(0)} s. Veja o relógio!`, 'ok'); log(`Tempo total ${secs.toFixed(1)} s`, 'ok');
   } catch (e) {
     log('ERRO: ' + e.message, 'err');
     st('sSend', 'Falhou: ' + e.message, 'err');
