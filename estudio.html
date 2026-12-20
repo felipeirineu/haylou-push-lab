@@ -27,6 +27,7 @@
   select, input[type=color] { width: 100%; background: #2a2a2a; color: var(--fg); border: 1px solid #444; border-radius: 8px; padding: 6px; height: 36px; }
   button { background: var(--y); color: #000; font-weight: 700; border: 0; border-radius: 10px; padding: 10px 14px; font-size: 15px; }
   button.sec { background: #333; color: var(--fg); }
+  .btnlink { display: inline-block; background: #333; color: var(--fg); text-decoration: none; font-weight: 700; border-radius: 10px; padding: 10px 14px; }
   button:disabled { opacity: .4; }
   .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
   .st { font-size: 13px; color: var(--mut); margin-top: 6px; } .st.ok { color: #7c7; } .st.err { color: #f77; }
@@ -91,7 +92,8 @@
 
   <section>
     <h2>Enviar para o relógio</h2>
-    <div class="note">Antes: tire do Haylou Fun a permissão "Dispositivos próximos" e force a parada do app. Depois do envio, devolva a permissão.</div>
+    <div class="note">Antes: abra o Haylou Fun, toque em voltar até aparecer o menu e escolha <b>"Saia do aplicativo"</b>. Isso libera o relógio para esta página. Depois do envio, abra o Haylou Fun de novo para ele voltar a sincronizar.</div>
+    <div class="btns"><a class="btnlink" href="intent://#Intent;scheme=hayloufun;package=com.yingsheng.hayloufun;end">Abrir o Haylou Fun</a></div>
     <div class="btns"><button id="bConn">Conectar ao relógio</button><button class="sec" id="bDisc" disabled>Desconectar</button></div>
     <div class="st" id="sConn">Não conectado.</div>
     <div class="row chk"><label for="fast">Envio rápido</label><input type="checkbox" id="fast" checked></div>
