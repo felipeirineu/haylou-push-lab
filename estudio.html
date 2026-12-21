@@ -42,7 +42,7 @@
 <header>
   <h1>Estúdio de mostradores · <b>Arco Aberto</b></h1>
   <div class="sub">Haylou Solar Ultra (LS23) · ajuste, veja a prévia e envie para o relógio · <a href="./">página de envio</a></div>
-  <div class="btns"><a class="btnlink" href="hayloufun://deeplink">Abrir o Haylou Fun (v2)</a></div>
+  <div class="btns"><a class="btnlink" href="hayloufun://deeplink">Abrir o Haylou Fun</a></div>
 </header>
 <main>
   <div class="prev">
@@ -70,6 +70,13 @@
   </section>
 
   <section>
+    <h2>Animação <span style="font-size:12px;color:var(--mut)">(beta)</span></h2>
+    <div class="row chk"><label for="anim">Girar o arco ao acender a tela</label><input type="checkbox" id="anim"></div>
+    <div class="note">O arco dá uma volta, fica parado uns 3 s e repete enquanto a tela estiver acesa. Testado no relógio no Arco Aberto. A espessura do arco na tela acesa fica fixa.</div>
+    <div class="st" id="sAnim"></div>
+  </section>
+
+  <section>
     <h2>Always On (AOD)</h2>
     <div class="row"><label for="aColor">Amarelo do AOD</label><input type="color" id="aColor"><output id="oAColor"></output></div>
     <div class="row"><label for="aWhite">Branco do AOD</label><input type="range" id="aWhite" min="150" max="255" step="1"><output id="oAWhite"></output></div>
@@ -94,7 +101,7 @@
   <section>
     <h2>Enviar para o relógio</h2>
     <div class="note">Antes: abra o Haylou Fun, toque em voltar até aparecer o menu e escolha <b>"Saia do aplicativo"</b>. Isso libera o relógio para esta página. Depois do envio, abra o Haylou Fun de novo para ele voltar a sincronizar.</div>
-    <div class="btns"><a class="btnlink" href="hayloufun://deeplink">Abrir o Haylou Fun (v2)</a></div>
+    <div class="btns"><a class="btnlink" href="hayloufun://deeplink">Abrir o Haylou Fun</a></div>
     <div class="btns"><button id="bConn">Conectar ao relógio</button><button class="sec" id="bDisc" disabled>Desconectar</button></div>
     <div class="st" id="sConn">Não conectado.</div>
     <div class="row chk"><label for="fast">Envio rápido</label><input type="checkbox" id="fast" checked></div>
@@ -329,6 +336,33 @@ const GEN = (() => {
     return out;
   }
 
+  // ---------- animação do arco (.agif pré-gerado, paleta de 64 tons) ----------
+  function animFiles(src, color) {
+    const a = new Uint8Array(src.length + ((4 - src.length % 4) % 4) + 4); a.set(src);
+    const dv = new DataView(a.buffer), n = dv.getUint32(4, true), [r, g, b] = color; let o = 16, f0 = null;
+    for (let i = 0; i < n; i++) {
+      const sz = dv.getUint32(o, true), fr = o + 4;
+      if (!i) f0 = [fr, sz];
+      for (let k = 0; k < 64; k++) { const p = fr + 16 + 4 * k; a[p] = pyRound(b * k / 63); a[p + 1] = pyRound(g * k / 63); a[p + 2] = pyRound(r * k / 63); }
+      o = fr + sz; o += (4 - o % 4) % 4;
+    }
+    const n2 = src.length + ((4 - src.length % 4) % 4); dv.setUint32(n2, crc(a, n2), true);
+    const [fr, sz] = f0, w = (a[fr + 8] << 8) | a[fr + 9], h = (a[fr + 10] << 8) | a[fr + 11];
+    const m = 4 + sz, pad = (4 - m % 4) % 4, ff = new Uint8Array(m + pad + 4), fv = new DataView(ff.buffer);
+    fv.setUint32(0, (1 | (w << 10) | (h << 21)) >>> 0, true); ff.set(a.subarray(fr, fr + sz), 4); fv.setUint32(m + pad, crc(ff, m + pad), true);
+    return { agif: a, ff };
+  }
+  function animScript(s) {                               // mesmas linhas da v13g testada no relógio (sem contador de segundos)
+    const rep1 = (str, a, b) => { const i = str.indexOf(a); if (i < 0) throw new Error('script: ' + a.slice(0, 20)); return str.slice(0, i) + b + str.slice(i + a.length); };
+    s = rep1(s, 'import { idximg } from "/support_script/qjs/idximg.js"', 'import { idximg } from "/support_script/qjs/idximg.js"\r\nimport { gif } from "/support_script/qjs/gif.js"');
+    const head = ['', '\t\tvar wf = this;', '\t\tif (lv.get_agif_support()) {', '\t\t\tthis.gif0_src = this.path() + "gif0.agif";', '\t\t} else {', '\t\t\tthis.gif0_src = this.path() + "gif0.gif";', '\t\t}',
+      '\t\tthis.gif0_ff_src = this.path() + "gif0_ff.bin";', '\t\tthis.gif0 = new gif(this.root());', '\t\tthis.gif0.anim_open(this.gif0_src, this.gif0_ff_src, 0, 0, 0, 99);', '\t\tthis.ticks = 0;', '\t\tthis.parado = 0;', ''].join('\r\n');
+    s = rep1(s, '\tstart() {\r\n', '\tstart() {\r\n' + head);
+    s = rep1(s, '\t}\r\n\tresume() {\r\n', '\r\n\t}\r\n\tresume() {\r\n' + ['\t\tif (this.parado) {', '\t\t\tthis.gif0.anim_close();', '\t\t\tthis.gif0.anim_open(this.gif0_src, this.gif0_ff_src, 0, 0, 0, 99);', '\t\t\tthis.parado = 0;', '\t\t}', '\t\tthis.ticks = 0;', '\t\tthis.gif0.anim_resume();', ''].join('\r\n'));
+    s = rep1(s, '\tpause() {\r\n\t\tthis.task();\r\n\t}', '\tpause() {\r\n\t\tthis.task();\r\n\t\tthis.gif0.anim_pause();\r\n\t}\r\n\tstop() {\r\n\t\tthis.gif0.anim_close();\r\n\t}');
+    return s;
+  }
+
   // ---------- fontes ----------
   const fnum = (key, size) => `italic 900 ${size}px "${FAM[key]}"`;
   const frob = (size, w = 700) => `normal ${w} ${size}px "HL-Roboto"`;
@@ -447,7 +481,11 @@ const GEN = (() => {
     const A = aod ? P.aod : {};
     const Y = hex(aod ? A.color : P.color), W = aod ? [A.white, A.white, A.white] : [240, 240, 240];
     const SC = P.sc, SO = P.so, BOLD = P.bold, TWO = P.date2;
-    for (const [t, x, y] of arcTiles(0, 270, P.ar, aod ? A.aw : 4, Y)) statik(t, x, y);
+    const ANIM = !aod && P.anim && P.animData;
+    if (ANIM) {
+      const af = animFiles(P.animData, Y); files[base + 'gif0.agif'] = af.agif; files[base + 'gif0_ff.bin'] = af.ff;
+      for (const [t, x, y] of arcTiles(0, 270, P.ar, 4, Y)) ix.drawImage(t, x, y);      // só para a prévia
+    } else for (const [t, x, y] of arcTiles(0, 270, P.ar, aod ? A.aw : 4, Y)) statik(t, x, y);
 
     const big = sizeFor(s => fnum(P.font, s), pyRound(116 * SC));
     const filled = BOLD ? glyphSet('0123456789', fnum(P.font, big), big, Y, 3, Y) : glyphSet('0123456789', fnum(P.font, big), big, Y);
@@ -492,7 +530,7 @@ const GEN = (() => {
     }
     sc.option('wd_', WDX, DY, 52); ix.drawImage(wd[demo.wd], WDX, DY);
     sc.battery('bt_', BX, BY, P.batT); ix.drawImage(bats[demo.lvl], BX, BY);
-    files[base + 'main.js'] = finishJs(sc.text());
+    files[base + 'main.js'] = finishJs(ANIM ? animScript(sc.text()) : sc.text());
     return img;
   }
 
@@ -518,7 +556,7 @@ const GEN = (() => {
 {
 const $ = id => document.getElementById(id);
 const DEF = { font: 'lato', bold: true, inv: false, minY: false, color: '#d49b00', sc: 1.12, ss: 1.35, so: 158, ar: 222, date2: true,
-              aColor: '#ffbb00', aWhite: 255, aSt: 6, aAw: 7, aDw: '800', slot: 'LS20WF0156' };
+              aColor: '#ffbb00', aWhite: 255, aSt: 6, aAw: 7, aDw: '800', slot: 'LS20WF0156', anim: false };
 const KEYS = Object.keys(DEF);
 let state = { ...DEF };
 try { Object.assign(state, JSON.parse(localStorage.getItem('estudio-arco') || '{}')); } catch (e) {}
@@ -550,11 +588,20 @@ function labels() {
 }
 function params() {
   return { font: state.font, bold: state.bold, inv: state.inv, minY: state.minY, color: state.color, sc: state.sc, ss: state.ss, so: state.so,
-           ar: state.ar, date2: state.date2, slot: state.slot, batT: [88, 63, 38, 13], shoeImg,
+           ar: state.ar, date2: state.date2, slot: state.slot, batT: [88, 63, 38, 13], shoeImg, anim: state.anim, animData: animCache[state.ar] || null,
            aod: { color: state.aColor, white: state.aWhite, st: state.aSt, aw: state.aAw, dw: +state.aDw } };
 }
 
 let shoeImg = null, files = null, timer = null, busy = false, again = false;
+const animCache = {};
+async function loadAnim(r) {
+  if (animCache[r]) return true;
+  st('sAnim', `Baixando a animação do arco (raio ${r})…`);
+  try {
+    const res = await fetch(`anim/arco-${r}.agif`); if (!res.ok) throw new Error('HTTP ' + res.status);
+    animCache[r] = new Uint8Array(await res.arrayBuffer()); return true;
+  } catch (e) { st('sAnim', 'Não consegui baixar a animação: ' + e.message, 'err'); return false; }
+}
 function drawPrev(cv, src) {
   const x = cv.getContext('2d'); x.clearRect(0, 0, 480, 480); x.save(); x.beginPath(); x.arc(240, 240, 240, 0, 7); x.clip(); x.drawImage(src, 0, 0); x.restore();
 }
@@ -564,6 +611,7 @@ async function regen() {
   st('sGen', 'Gerando…');
   await new Promise(r => setTimeout(r, 20));
   try {
+    if (state.anim) { if (await loadAnim(state.ar)) st('sAnim', `Animação pronta (raio ${state.ar}), na cor principal.`, 'ok'); } else st('sAnim', '');
     const t0 = performance.now(), r = GEN.generate(params());
     drawPrev($('cvMain'), r.main); drawPrev($('cvAod'), r.aod);
     files = Object.entries(r.files).map(([p, d]) => ({ name: '/' + p, data: d }));
