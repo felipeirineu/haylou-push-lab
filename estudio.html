@@ -54,6 +54,13 @@
   #picker input[type=text] { flex: 1; background: #111; color: var(--fg); border: 1px solid #444; border-radius: 8px; height: 36px; padding: 0 10px; font: 16px monospace; text-transform: uppercase; }
   #picker .used { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   #picker .used button { width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 1px solid #666; }
+  .saved { display: flex; align-items: center; gap: 8px; background: #232323; border: 1px solid #383838; border-radius: 10px; padding: 8px 10px; margin: 6px 0; }
+  .saved .nm { flex: 1; min-width: 0; }
+  .saved .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved .nm small { color: var(--mut); font-size: 12px; }
+  .saved .dots { display: flex; gap: 3px; }
+  .saved .dots i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #555; }
+  .saved button { height: 34px; padding: 0 10px; font-size: 13px; }
   .linkrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 </style>
 </head>
@@ -100,6 +107,14 @@
     </select><span></span></div>
     <div class="note">A animação acontece, o arco fica parado uns 3 s e ela se repete enquanto a tela estiver acesa. "Girar" e "Surgir" (no ritmo de 1,5 s) já foram testados no relógio; o giro rápido e o surgir em 0,8 s usam o mesmo ritmo de quadros. Com a animação ligada, a espessura do arco na tela acesa fica fixa em 4 px.</div>
     <div class="st" id="sAnim"></div>
+  </section>
+
+  <section>
+    <h2>Meus mostradores</h2>
+    <div class="note">Salva a configuração atual aqui no navegador, sem baixar nada. Para usar no relógio, abra e envie.</div>
+    <div class="top" style="display:flex;gap:8px;margin:8px 0"><input type="text" id="saveName" placeholder="Nome (ex.: Arco azul)" maxlength="40" style="flex:1;background:#111;color:var(--fg);border:1px solid #444;border-radius:8px;height:40px;padding:0 10px;font-size:16px"><button id="bSlotSave">Salvar</button></div>
+    <div id="savedList"></div>
+    <div class="st" id="sSaved"></div>
   </section>
 
   <section>
@@ -665,6 +680,39 @@ $('link').onchange = () => {
 $('bCopyColors').onclick = () => { const s = state[other(state.edit)], d = state[state.edit]; for (const [g, k] of COLOR_PATHS) d[g][k] = s[g][k]; edited(); };
 $('bCopyAll').onclick = () => { state[state.edit] = clone(state[other(state.edit)]); edited(); };
 
+// ---------- mostradores salvos no navegador ----------
+const LKEY = 'estudio-arco-salvos';
+const loadSaved = () => { try { return JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch (e) { return []; } };
+const storeSaved = l => { try { localStorage.setItem(LKEY, JSON.stringify(l)); return true; } catch (e) { st('sSaved', 'Não consegui salvar no navegador: ' + e.message, 'err'); return false; } };
+const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ANIM_NAMES = { '': '', giro: ' · girar', rapido: ' · girar rápido', surgir: ' · surgir' };
+function renderSaved() {
+  const L = loadSaved(), box = $('savedList'); box.innerHTML = L.length ? '' : '<div class="note">Nenhum mostrador salvo ainda.</div>';
+  L.forEach((it, i) => {
+    const d = new Date(it.saved), m = it.state.main, row = document.createElement('div'); row.className = 'saved';
+    row.innerHTML = `<div class="dots">${[m.hour.color, m.min.color, m.arc.color].map(c => `<i style="background:${esc(c)}"></i>`).join('')}</div>
+      <div class="nm"><b>${esc(it.name)}</b><small>${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${ANIM_NAMES[it.state.animMode] || ''}</small></div>
+      <button data-a="open">Abrir</button><button class="sec" data-a="del">Apagar</button>`;
+    row.querySelector('[data-a=open]').onclick = () => {
+      const edit = state.edit; state = merge(clone(DEF), it.state); state.edit = edit; save(); closePicker(); toUI(); schedule();
+      $('saveName').value = it.name; st('sSaved', `"${it.name}" aberto. Mudanças só ficam guardadas nele se você salvar de novo com o mesmo nome.`, 'ok');
+    };
+    row.querySelector('[data-a=del]').onclick = () => {
+      if (!confirm(`Apagar "${it.name}" do navegador?`)) return;
+      const l = loadSaved(); l.splice(i, 1); if (storeSaved(l)) { renderSaved(); st('sSaved', `"${it.name}" apagado.`, 'ok'); }
+    };
+    box.appendChild(row);
+  });
+}
+$('bSlotSave').onclick = () => {
+  const name = $('saveName').value.trim(); if (!name) { st('sSaved', 'Dê um nome antes de salvar.', 'err'); $('saveName').focus(); return; }
+  const l = loadSaved(), j = l.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+  if (j >= 0 && !confirm(`Já existe "${l[j].name}". Substituir pela configuração atual?`)) return;
+  const it = { name, saved: Date.now(), state: clone(state) }; delete it.state.edit;
+  if (j >= 0) l[j] = it; else l.unshift(it);
+  if (storeSaved(l)) { renderSaved(); st('sSaved', `"${name}" salvo no navegador.`, 'ok'); }
+};
+
 // ---------- seletor de cor (matiz, saturação, brilho e hexadecimal) ----------
 const picker = { g: null, k: null, h: 0, s: 0, v: 0, btn: null };
 const PK = document.createElement('div'); PK.id = 'picker';
@@ -844,7 +892,7 @@ $('bSave').onclick = () => { const a = document.createElement('a'); a.href = URL
 
 // ---------- início ----------
 (async () => {
-  buildEditor(); toUI(); ready();
+  buildEditor(); toUI(); renderSaved(); ready();
   try {
     for (const [fam, style, weight, b64] of FONTS) { const f = new FontFace(fam, `url(data:font/woff2;base64,${b64})`, { style, weight: String(weight) }); await f.load(); document.fonts.add(f); }
     shoeImg = new Image(); shoeImg.src = SHOE; await shoeImg.decode();
