@@ -36,6 +36,25 @@
   #log .err { color: #f77; } #log .ok { color: #7c7; } #log .warn { color: #fc6; }
   details summary { cursor: pointer; color: var(--mut); font-size: 13px; margin-top: 8px; }
   .note { font-size: 12px; color: var(--mut); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .tabs button { flex: 1; background: #2a2a2a; color: var(--fg); }
+  .tabs button.on { background: var(--y); color: #000; }
+  fieldset { border: 1px solid #333; border-radius: 10px; margin: 10px 0; padding: 6px 10px 8px; }
+  fieldset legend { color: var(--fg); font-weight: 700; font-size: 14px; padding: 0 4px; }
+  fieldset:disabled { opacity: .45; }
+  .sw { display: flex; align-items: center; gap: 8px; background: #2a2a2a; border: 1px solid #444; border-radius: 8px; height: 36px; padding: 0 8px; color: var(--fg); font: 13px monospace; width: 100%; justify-content: flex-start; font-weight: 400; }
+  .sw i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid #666; display: inline-block; }
+  .sw.open { outline: 2px solid var(--y); }
+  #picker { background: #232323; border: 1px solid #444; border-radius: 10px; padding: 10px; margin: 4px 0 10px; }
+  #picker .pr { display: grid; grid-template-columns: 74px 1fr 42px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+  #picker input[type=range] { -webkit-appearance: none; appearance: none; height: 18px; border-radius: 9px; accent-color: #fff; }
+  #picker input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid #000; box-shadow: 0 0 0 1px #fff; }
+  #picker .top { display: flex; gap: 8px; align-items: center; }
+  #picker .big { width: 44px; height: 36px; border-radius: 8px; border: 1px solid #666; }
+  #picker input[type=text] { flex: 1; background: #111; color: var(--fg); border: 1px solid #444; border-radius: 8px; height: 36px; padding: 0 10px; font: 16px monospace; text-transform: uppercase; }
+  #picker .used { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  #picker .used button { width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 1px solid #666; }
+  .linkrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 </style>
 </head>
 <body>
@@ -52,38 +71,30 @@
   <div class="st" id="sGen" style="text-align:center">Carregando fontes…</div>
 
   <section>
-    <h2>Números</h2>
-    <div class="row"><label for="font">Fonte</label><select id="font"><option value="lato">Lato Black Italic</option><option value="nunito">Nunito Sans Black Italic</option><option value="montserrat">Montserrat Black Italic</option></select><span></span></div>
-    <div class="row chk"><label for="bold">Negrito extra (bold)</label><input type="checkbox" id="bold"></div>
-    <div class="row chk"><label for="inv">Inverter (hora em contorno, minutos cheios)</label><input type="checkbox" id="inv"></div>
-    <div class="row chk"><label for="minY">Contorno amarelo (em vez de branco)</label><input type="checkbox" id="minY"></div>
-    <div class="row"><label for="color">Cor principal</label><input type="color" id="color"><output id="oColor"></output></div>
-  </section>
-
-  <section>
-    <h2>Tamanho e posição</h2>
-    <div class="row"><label for="sc">Hora, minutos e data</label><input type="range" id="sc" min="0.9" max="1.2" step="0.01"><output id="oSc"></output></div>
-    <div class="row"><label for="ss">Bateria, % e passos</label><input type="range" id="ss" min="1" max="1.5" step="0.05"><output id="oSs"></output></div>
-    <div class="row"><label for="so">Distância dos itens laterais</label><input type="range" id="so" min="140" max="170" step="1"><output id="oSo"></output></div>
+    <h2>Geral</h2>
+    <div class="row"><label for="font">Fonte dos números</label><select id="font"><option value="lato">Lato Black Italic</option><option value="nunito">Nunito Sans Black Italic</option><option value="montserrat">Montserrat Black Italic</option></select><span></span></div>
+    <div class="row chk"><label for="bold">Negrito extra nos números cheios</label><input type="checkbox" id="bold"></div>
+    <div class="row"><label for="sc">Tamanho geral</label><input type="range" id="sc" min="0.9" max="1.2" step="0.01"><output id="oSc"></output></div>
+    <div class="row"><label for="ss">Tamanho dos ícones</label><input type="range" id="ss" min="1" max="1.5" step="0.05"><output id="oSs"></output></div>
+    <div class="row"><label for="so">Distância dos ícones</label><input type="range" id="so" min="140" max="170" step="1"><output id="oSo"></output></div>
     <div class="row"><label for="ar">Raio do arco</label><input type="range" id="ar" min="200" max="234" step="1"><output id="oAr"></output></div>
     <div class="row chk"><label for="date2">Dia da semana e data em duas linhas</label><input type="checkbox" id="date2"></div>
   </section>
 
   <section>
-    <h2>Animação <span style="font-size:12px;color:var(--mut)">(beta)</span></h2>
-    <div class="row chk"><label for="anim">Girar o arco ao acender a tela</label><input type="checkbox" id="anim"></div>
-    <div class="note">O arco dá uma volta, fica parado uns 3 s e repete enquanto a tela estiver acesa. Testado no relógio no Arco Aberto. A espessura do arco na tela acesa fica fixa.</div>
-    <div class="st" id="sAnim"></div>
+    <h2>Personalizar cada tela</h2>
+    <div class="tabs"><button id="tMain" data-scr="main">Tela acesa</button><button id="tAod" data-scr="aod">Always On</button></div>
+    <div class="linkrow"><label class="row chk" style="margin:0;flex:1"><span id="linkLbl"></span><input type="checkbox" id="link"></label></div>
+    <div class="btns"><button class="sec" id="bCopyColors"></button><button class="sec" id="bCopyAll"></button></div>
+    <div id="editor"></div>
+    <div class="note" id="aodLight"></div>
   </section>
 
   <section>
-    <h2>Always On (AOD)</h2>
-    <div class="row"><label for="aColor">Amarelo do AOD</label><input type="color" id="aColor"><output id="oAColor"></output></div>
-    <div class="row"><label for="aWhite">Branco do AOD</label><input type="range" id="aWhite" min="150" max="255" step="1"><output id="oAWhite"></output></div>
-    <div class="row"><label for="aSt">Contorno dos minutos</label><input type="range" id="aSt" min="2" max="9" step="1"><output id="oASt"></output></div>
-    <div class="row"><label for="aAw">Espessura do arco</label><input type="range" id="aAw" min="3" max="10" step="1"><output id="oAAw"></output></div>
-    <div class="row"><label for="aDw">Peso da data</label><select id="aDw"><option value="700">Bold</option><option value="800">Extra bold</option><option value="900">Black</option></select><span></span></div>
-    <div class="note" id="aodLight"></div>
+    <h2>Animação <span style="font-size:12px;color:var(--mut)">(beta)</span></h2>
+    <div class="row chk"><label for="anim">Girar o arco ao acender a tela</label><input type="checkbox" id="anim"></div>
+    <div class="note">O arco dá uma volta, fica parado uns 3 s e repete enquanto a tela estiver acesa. Testado no relógio no Arco Aberto. Com a animação ligada, a espessura do arco na tela acesa fica fixa em 4 px.</div>
+    <div class="st" id="sAnim"></div>
   </section>
 
   <section>
@@ -471,57 +482,65 @@ const GEN = (() => {
   }
 
   // ---------- layout do Arco Aberto ----------
-  function layout(files, base, aod, P, demo) {
+  // C = configuração de uma tela: cada elemento com a sua cor, tamanho e estilo.
+  function layout(files, base, aod, P, C, demo) {
     const sc = new Script(base.replace(/_+$/, '').split('/').pop(), aod);
     const img = canvas(S, S), ix = ctx2(img); ix.fillStyle = '#000'; ix.fillRect(0, 0, S, S);
     let ns = 0;
     const put = (name, cv) => { files[base + name] = toLvgl(cv); };
     const statik = (cv, x, y) => { x = Math.trunc(x); y = Math.trunc(y); const fn = `s${String(++ns).padStart(2, '0')}.bin`; put(fn, cv); sc.img(fn, x, y); ix.drawImage(cv, x, y); };
 
-    const A = aod ? P.aod : {};
-    const Y = hex(aod ? A.color : P.color), W = aod ? [A.white, A.white, A.white] : [240, 240, 240];
     const SC = P.sc, SO = P.so, BOLD = P.bold, TWO = P.date2;
+    const AC = hex(C.arc.color);
     const ANIM = !aod && P.anim && P.animData;
     if (ANIM) {
-      const af = animFiles(P.animData, Y); files[base + 'gif0.agif'] = af.agif; files[base + 'gif0_ff.bin'] = af.ff;
-      for (const [t, x, y] of arcTiles(0, 270, P.ar, 4, Y)) ix.drawImage(t, x, y);      // só para a prévia
-    } else for (const [t, x, y] of arcTiles(0, 270, P.ar, aod ? A.aw : 4, Y)) statik(t, x, y);
+      const af = animFiles(P.animData, AC); files[base + 'gif0.agif'] = af.agif; files[base + 'gif0_ff.bin'] = af.ff;
+      for (const [t, x, y] of arcTiles(0, 270, P.ar, 4, AC)) ix.drawImage(t, x, y);      // só para a prévia (espessura fixa na animação)
+    } else for (const [t, x, y] of arcTiles(0, 270, P.ar, C.arc.width, AC)) statik(t, x, y);
 
-    const big = sizeFor(s => fnum(P.font, s), pyRound(116 * SC));
-    const filled = BOLD ? glyphSet('0123456789', fnum(P.font, big), big, Y, 3, Y) : glyphSet('0123456789', fnum(P.font, big), big, Y);
-    const outline = glyphSet('0123456789', fnum(P.font, big), big, [0, 0, 0], aod ? A.st : (BOLD ? 5 : 3), P.minY ? Y : W);
-    const [hour, mins] = P.inv ? [outline, filled] : [filled, outline];
-    const ds = sizeFor(s => frob(s), pyRound(21 * SC));
-    const DW = BOLD ? 900 : (aod ? A.dw : 700);
-    const date = glyphSet('0123456789', frob(ds, DW), ds, W);
-    const h = hour['0'].height, dh0 = date['0'].height, LG = pyRound(6 * SC);
-    const HY = pyRound(233 - (2 * h + 18 * SC + 26 * SC + dh0 + (TWO ? dh0 + 6 + LG : 0)) / 2), MY = HY + h + pyRound(18 * SC);
-    const w0 = 2 * Math.max(...Object.values(hour).map(g => g.width));
-    const T = [[hour, 'gh_', 240 - Math.floor(w0 / 2), HY, w0, 12, '', demo.hh], [mins, 'gm_', 240 - Math.floor(w0 / 2), MY, w0, 13, '', demo.mm]];
+    const digitSet = E => {
+      const big = sizeFor(s => fnum(P.font, s), pyRound(116 * SC * E.size)), col = hex(E.color);
+      return E.style === 'contorno' ? glyphSet('0123456789', fnum(P.font, big), big, [0, 0, 0], E.stroke, col)
+        : (BOLD ? glyphSet('0123456789', fnum(P.font, big), big, col, 3, col) : glyphSet('0123456789', fnum(P.font, big), big, col));
+    };
+    const hour = digitSet(C.hour), mins = digitSet(C.min);
+    const DC = hex(C.date.color), WC = hex(C.wd.color);
+    const ds = sizeFor(s => frob(s), pyRound(21 * SC * C.date.size));
+    const date = glyphSet('0123456789', frob(ds, C.date.weight), ds, DC);
+    const dsw = C.wd.size === C.date.size ? ds : sizeFor(s => frob(s), pyRound(21 * SC * C.wd.size));
+    const dhw = (C.wd.size === C.date.size && C.wd.weight === C.date.weight) ? date['0'].height : glyphSet('0', frob(dsw, C.wd.weight), dsw, WC)['0'].height;
+    // altura usada no espaçamento dos minutos: proporcional à das horas (como no v12, que usava a altura das horas nas duas linhas)
+    const hh = hour['0'].height, mh = pyRound(hh * C.min.size / C.hour.size), dh0 = date['0'].height, LG = pyRound(6 * SC);
+    const HY = pyRound(233 - (hh + mh + 18 * SC + 26 * SC + (TWO ? dhw + 6 + LG + dh0 : dh0)) / 2), MY = HY + hh + pyRound(18 * SC);
+    const wh = 2 * Math.max(...Object.values(hour).map(g => g.width)), wm = 2 * Math.max(...Object.values(mins).map(g => g.width));
+    const T = [[hour, 'gh_', 240 - Math.floor(wh / 2), HY, wh, 12, '', demo.hh], [mins, 'gm_', 240 - Math.floor(wm / 2), MY, wm, 13, '', demo.mm]];
 
-    const fwd = frob(ds, DW), wds = DIAS.map(d => textW(fwd, d)), wdW = Math.ceil(Math.max(...wds)) + 2, dh = dh0;
+    const fwd = frob(dsw, C.wd.weight), wds = DIAS.map(d => textW(fwd, d)), wdW = Math.ceil(Math.max(...wds)) + 2, dh = dh0;
     const dw = 2 * date['0'].width + 2, slW = 14, gap = 9, total = dw + slW + dw + gap + wds.reduce((a, b) => a + b, 0) / wds.length;
-    let X0 = pyRound(240 - total / 2); const DY = MY + h + pyRound(26 * SC); let DDY = DY;
-    if (TWO) { X0 = pyRound(240 - (2 * dw + slW) / 2); DDY = DY + dh + 6 + LG; }
+    let X0 = pyRound(240 - total / 2); const DY = MY + mh + pyRound(26 * SC); let DDY = DY;
+    if (TWO) { X0 = pyRound(240 - (2 * dw + slW) / 2); DDY = DY + dhw + 6 + LG; }
     T.push([date, 'gw_', X0, DDY, dw, 17, '', demo.dd], [date, 'gw_', X0 + dw + slW, DDY, dw, 51, '', demo.mo]);
-    const sl = canvas(slW, dh), sx = ctx2(sl); sx.font = frob(ds + 4, 600); sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.fillStyle = css(W); sx.fillText('/', slW / 2, dh / 2);
+    const sl = canvas(slW, dh), sx = ctx2(sl); sx.font = frob(ds + 4, 600); sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.fillStyle = css(DC); sx.fillText('/', slW / 2, dh / 2);
     statik(sl, X0 + dw, DDY);
-    const wd = DIAS.map(nm => { const c = canvas(wdW, dh + 10), x = ctx2(c); x.font = fwd; x.fillStyle = css(W); x.textBaseline = 'alphabetic'; x.textAlign = TWO ? 'center' : 'left'; x.fillText(nm, TWO ? wdW / 2 : 0, dh); return c; });
+    const wdLine = TWO ? dhw : dh;
+    const wd = DIAS.map(nm => { const c = canvas(wdW, wdLine + 10), x = ctx2(c); x.font = fwd; x.fillStyle = css(WC); x.textBaseline = 'alphabetic'; x.textAlign = TWO ? 'center' : 'left'; x.fillText(nm, TWO ? wdW / 2 : 0, wdLine); return c; });
     const WDX = TWO ? 240 - Math.floor(wdW / 2) : X0 + 2 * dw + slW + gap;
 
-    const SS = P.ss, bats = batteryIcons(pyRound(18 * SS), W);
-    bats.forEach((b, i) => put(`bt_${String(i).padStart(2, '0')}.bin`, b));
-    const BX = 240 - SO - Math.floor(bats[0].width / 2), BY = MY + pyRound(h * 0.14);
+    const SS = P.ss, I = C.icons;
+    const bats = I.bat ? batteryIcons(pyRound(18 * SS), hex(I.batColor)) : null;
+    if (bats) bats.forEach((b, i) => put(`bt_${String(i).padStart(2, '0')}.bin`, b));
+    const bw = bats ? bats[0].width : Math.floor(18 * SS * 2.15) + 5, bh = bats ? bats[0].height : pyRound(18 * SS);
+    const BX = 240 - SO - Math.floor(bw / 2), BY = MY + pyRound(mh * 0.14);
     let smallY, smallW;
-    if (!aod) {
+    if (I.extra) {
       const fs = pyRound(20 * SS);
-      smallY = glyphSet('0123456789%', frob(fs, BOLD ? 900 : 700), fs, Y); smallW = glyphSet('0123456789', frob(fs, BOLD ? 900 : 700), fs, W);
-      T.push([smallY, 'gy_', 240 - SO - 40, BY + bats[0].height + 8, 80, 9, '%', demo.bat]);
-      const sy = shoe(P.shoeImg, pyRound(18 * SS), Y);
+      smallY = glyphSet('0123456789%', frob(fs, BOLD ? 900 : 700), fs, hex(I.accent)); smallW = glyphSet('0123456789', frob(fs, BOLD ? 900 : 700), fs, hex(I.numColor));
+      T.push([smallY, 'gy_', 240 - SO - 40, BY + bh + 8, 80, 9, '%', demo.bat]);
+      const sy = shoe(P.shoeImg, pyRound(18 * SS), hex(I.accent));
       statik(sy, 240 + SO - Math.floor(sy.width / 2), BY - 2);
-      T.push([smallW, 'gs_', 240 + SO - 46, BY + bats[0].height + 8, 92, 0, '', demo.steps]);
+      T.push([smallW, 'gs_', 240 + SO - 46, BY + bh + 8, 92, 0, '', demo.steps]);
     }
-    const sets = { gh_: hour, gm_: mins, gw_: date }; if (!aod) Object.assign(sets, { gy_: smallY, gs_: smallW });
+    const sets = { gh_: hour, gm_: mins, gw_: date }; if (I.extra) Object.assign(sets, { gy_: smallY, gs_: smallW });
     for (const [pre, gs] of Object.entries(sets)) for (const [ch, g] of Object.entries(gs)) put(`${pre}${ch.charCodeAt(0).toString(16).padStart(2, '0')}.bin`, g);
     wd.forEach((c, i) => put(`wd_${String(i).padStart(2, '0')}.bin`, c));
     for (let [gs, pre, x, y, w, data, suf, ex] of T) {
@@ -529,10 +548,20 @@ const GEN = (() => {
       sc.label(pre, x, y, w, gs['0'].height, data, suf); putText(img, gs, ex + suf, x, y, w);
     }
     sc.option('wd_', WDX, DY, 52); ix.drawImage(wd[demo.wd], WDX, DY);
-    sc.battery('bt_', BX, BY, P.batT); ix.drawImage(bats[demo.lvl], BX, BY);
+    if (bats) { sc.battery('bt_', BX, BY, P.batT); ix.drawImage(bats[demo.lvl], BX, BY); }
     files[base + 'main.js'] = finishJs(ANIM ? animScript(sc.text()) : sc.text());
     return img;
   }
+
+  // configuração por tela equivalente ao Arco Aberto v12 (padrão do estúdio)
+  const DEFAULT_SCREENS = {
+    main: { hour: { style: 'cheio', color: '#d49b00', size: 1, stroke: 5 }, min: { style: 'contorno', color: '#f0f0f0', size: 1, stroke: 5 },
+            arc: { color: '#d49b00', width: 4 }, wd: { color: '#f0f0f0', size: 1, weight: 900 }, date: { color: '#f0f0f0', size: 1, weight: 900 },
+            icons: { bat: true, extra: true, batColor: '#f0f0f0', accent: '#d49b00', numColor: '#f0f0f0' } },
+    aod: { hour: { style: 'cheio', color: '#ffbb00', size: 1, stroke: 6 }, min: { style: 'contorno', color: '#ffffff', size: 1, stroke: 6 },
+           arc: { color: '#ffbb00', width: 7 }, wd: { color: '#ffffff', size: 1, weight: 900 }, date: { color: '#ffffff', size: 1, weight: 900 },
+           icons: { bat: true, extra: false, batColor: '#ffffff', accent: '#ffbb00', numColor: '#ffffff' } },
+  };
 
   function demoValues(now = new Date()) {
     const p2 = n => String(n).padStart(2, '0');
@@ -542,24 +571,151 @@ const GEN = (() => {
   function generate(P, demo = demoValues()) {
     const files = {}, name = P.slot;
     const jw = `dyn/dynamic_app/qjs_wf/JW_${name}/JW_${name}_`, ad = `dyn/dynamic_app/qjs_aod/AOD_${name}/AOD_${name}_`;
-    const main = layout(files, jw, false, P, demo);
+    const main = layout(files, jw, false, P, P.main, demo);
     files[jw + 'thumb.bin'] = toLvgl(shrink(main, 264, 264));
-    const aodImg = layout(files, ad, true, P, demo);
+    const aodImg = layout(files, ad, true, P, P.aod, demo);
     for (const [k, v] of Object.entries(files)) if (crc(v, v.length - 4) !== new DataView(v.buffer).getUint32(v.length - 4, true)) throw new Error('CRC ' + k);
     return { files, main, aod: aodImg };
   }
 
-  return { generate, demoValues, crc, DIAS };
+  return { generate, demoValues, crc, DIAS, DEFAULT_SCREENS };
 })();
 </script>
 <script>
 {
 const $ = id => document.getElementById(id);
-const DEF = { font: 'lato', bold: true, inv: false, minY: false, color: '#d49b00', sc: 1.12, ss: 1.35, so: 158, ar: 222, date2: true,
-              aColor: '#ffbb00', aWhite: 255, aSt: 6, aAw: 7, aDw: '800', slot: 'LS20WF0156', anim: false };
-const KEYS = Object.keys(DEF);
-let state = { ...DEF };
-try { Object.assign(state, JSON.parse(localStorage.getItem('estudio-arco') || '{}')); } catch (e) {}
+const clone = o => JSON.parse(JSON.stringify(o));
+const DEF = { font: 'lato', bold: true, sc: 1.12, ss: 1.35, so: 158, ar: 222, date2: true, slot: 'LS20WF0156', anim: false,
+              main: clone(GEN.DEFAULT_SCREENS.main), aod: clone(GEN.DEFAULT_SCREENS.aod), link: 'none', edit: 'main' };
+const KEYS = ['font', 'bold', 'sc', 'ss', 'so', 'ar', 'date2', 'slot', 'anim'];
+const SKEY = 'estudio-arco-v2';
+function merge(d, s) { for (const k of Object.keys(d)) if (s && k in s) { if (d[k] && typeof d[k] === 'object') merge(d[k], s[k]); else if (typeof s[k] === typeof d[k]) d[k] = s[k]; } return d; }
+let state = clone(DEF);
+try { merge(state, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
+
+// grupos do editor: [título, chave, campos]
+const GROUPS = [
+  ['Horas', 'hour', [['style', 'Estilo', 'sel', [['cheio', 'Cheio'], ['contorno', 'Contorno']]], ['color', 'Cor', 'color'], ['size', 'Tamanho', 'pct', 0.7, 1.3], ['stroke', 'Espessura do contorno', 'px', 2, 9]]],
+  ['Minutos', 'min', [['style', 'Estilo', 'sel', [['cheio', 'Cheio'], ['contorno', 'Contorno']]], ['color', 'Cor', 'color'], ['size', 'Tamanho', 'pct', 0.7, 1.3], ['stroke', 'Espessura do contorno', 'px', 2, 9]]],
+  ['Arco', 'arc', [['color', 'Cor', 'color'], ['width', 'Espessura', 'px', 3, 10]]],
+  ['Dia da semana', 'wd', [['color', 'Cor', 'color'], ['size', 'Tamanho', 'pct', 0.7, 1.4], ['weight', 'Peso', 'sel', [[700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]]]],
+  ['Data', 'date', [['color', 'Cor', 'color'], ['size', 'Tamanho', 'pct', 0.7, 1.4], ['weight', 'Peso', 'sel', [[700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]]]],
+  ['Ícones', 'icons', [['bat', 'Mostrar a bateria', 'chk'], ['extra', 'Mostrar % da bateria e passos', 'chk'], ['batColor', 'Cor da bateria', 'color'], ['accent', 'Cor do % e do tênis', 'color'], ['numColor', 'Cor dos passos', 'color']]],
+];
+const COLOR_PATHS = GROUPS.flatMap(([, g, fs]) => fs.filter(f => f[2] === 'color').map(f => [g, f[0]]));
+const other = scr => scr === 'main' ? 'aod' : 'main';
+const isMirror = scr => (scr === 'aod' && state.link === 'aodFromMain') || (scr === 'main' && state.link === 'mainFromAod');
+function syncLink() { if (state.link === 'aodFromMain') state.aod = clone(state.main); else if (state.link === 'mainFromAod') state.main = clone(state.aod); }
+
+function buildEditor() {
+  const E = $('editor'); E.innerHTML = '';
+  for (const [title, g, fields] of GROUPS) {
+    const fs = document.createElement('fieldset'); fs.dataset.g = g; fs.innerHTML = `<legend>${title}</legend>`;
+    for (const [k, lbl, type, a1, a2] of fields) {
+      const id = `e_${g}_${k}`, row = document.createElement('div'); row.dataset.k = k;
+      if (type === 'chk') { row.className = 'row chk'; row.innerHTML = `<label for="${id}">${lbl}</label><input type="checkbox" id="${id}">`; }
+      else if (type === 'sel') { row.className = 'row'; row.innerHTML = `<label for="${id}">${lbl}</label><select id="${id}">${a1.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><span></span>`; }
+      else if (type === 'color') { row.className = 'row'; row.innerHTML = `<label>${lbl}</label><button type="button" class="sw" id="${id}"><i></i><span></span></button><span></span>`; }
+      else { const st = type === 'pct' ? 0.01 : 1; row.className = 'row'; row.innerHTML = `<label for="${id}">${lbl}</label><input type="range" id="${id}" min="${a1}" max="${a2}" step="${st}"><output></output>`; }
+      fs.appendChild(row);
+      const el = row.querySelector('#' + id);
+      if (type === 'color') el.onclick = () => openPicker(g, k, el);
+      else el.addEventListener(type === 'pct' || type === 'px' ? 'input' : 'change', () => {
+        const C = state[state.edit];
+        C[g][k] = type === 'chk' ? el.checked : (type === 'sel' ? (isNaN(+el.value) ? el.value : +el.value) : +el.value);
+        edited();
+      });
+    }
+    E.appendChild(fs);
+  }
+}
+function editorToUI() {
+  const C = state[state.edit], dis = isMirror(state.edit);
+  for (const [, g, fields] of GROUPS) {
+    const fs = document.querySelector(`fieldset[data-g="${g}"]`); fs.disabled = dis;
+    for (const [k, , type] of fields) {
+      const el = $(`e_${g}_${k}`), v = C[g][k];
+      if (type === 'chk') el.checked = !!v;
+      else if (type === 'color') { el.querySelector('i').style.background = v; el.querySelector('span').textContent = v.toUpperCase(); }
+      else { el.value = v; const o = el.parentNode.querySelector('output'); if (o) o.textContent = type === 'pct' ? Math.round(v * 100) + '%' : v + ' px'; }
+    }
+    if (g === 'hour' || g === 'min') fs.querySelector('[data-k="stroke"]').style.display = C[g].style === 'contorno' ? '' : 'none';
+  }
+  $('tMain').classList.toggle('on', state.edit === 'main'); $('tAod').classList.toggle('on', state.edit === 'aod');
+  $('linkLbl').textContent = state.edit === 'aod' ? 'Igual à tela acesa' : 'Igual ao Always On';
+  $('link').checked = dis;
+  const o = state.edit === 'aod' ? 'da tela acesa' : 'do Always On';
+  $('bCopyColors').textContent = 'Trazer as cores ' + o; $('bCopyAll').textContent = 'Copiar tudo ' + o;
+  $('bCopyColors').disabled = $('bCopyAll').disabled = dis;
+  if (picker.g) syncPicker();
+}
+function edited() { syncLink(); save(); editorToUI(); clearTimeout(timer); timer = setTimeout(regen, 250); }
+function save() { try { localStorage.setItem(SKEY, JSON.stringify(state)); } catch (e) {} }
+for (const b of [$('tMain'), $('tAod')]) b.onclick = () => { state.edit = b.dataset.scr; closePicker(); save(); editorToUI(); };
+$('link').onchange = () => {
+  if ($('link').checked) state.link = state.edit === 'aod' ? 'aodFromMain' : 'mainFromAod';
+  else state.link = 'none';
+  closePicker(); edited();
+};
+$('bCopyColors').onclick = () => { const s = state[other(state.edit)], d = state[state.edit]; for (const [g, k] of COLOR_PATHS) d[g][k] = s[g][k]; edited(); };
+$('bCopyAll').onclick = () => { state[state.edit] = clone(state[other(state.edit)]); edited(); };
+
+// ---------- seletor de cor (matiz, saturação, brilho e hexadecimal) ----------
+const picker = { g: null, k: null, h: 0, s: 0, v: 0, btn: null };
+const PK = document.createElement('div'); PK.id = 'picker';
+PK.innerHTML = `<div class="top"><div class="big" id="pBig"></div><input type="text" id="pHex" maxlength="7" inputmode="text" autocomplete="off" spellcheck="false"><button type="button" id="pOk">OK</button></div>
+  <div class="pr"><span>Matiz</span><input type="range" id="pH" min="0" max="360" step="1"><output id="oH"></output></div>
+  <div class="pr"><span>Saturação</span><input type="range" id="pS" min="0" max="100" step="1"><output id="oS"></output></div>
+  <div class="pr"><span>Brilho</span><input type="range" id="pV" min="0" max="100" step="1"><output id="oV"></output></div>
+  <div class="note">Cores usadas nas duas telas:</div><div class="used" id="pUsed"></div>`;
+function hsv2hex(h, s, v) {
+  s /= 100; v /= 100; const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+function hex2hsv(hx) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = null;
+  if (d) h = mx === r ? 60 * (((g - b) / d) % 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+  if (h !== null && h < 0) h += 360;
+  return [h, mx ? d / mx * 100 : 0, mx * 100];
+}
+function paintPicker() {
+  const { h, s, v } = picker, hx = hsv2hex(h, s, v);
+  $('pBig').style.background = hx;
+  $('pH').style.background = 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)';
+  $('pS').style.background = `linear-gradient(90deg,${hsv2hex(h, 0, v)},${hsv2hex(h, 100, v)})`;
+  $('pV').style.background = `linear-gradient(90deg,#000,${hsv2hex(h, s, 100)})`;
+  $('oH').textContent = Math.round(h) + '°'; $('oS').textContent = Math.round(s) + '%'; $('oV').textContent = Math.round(v) + '%';
+}
+function syncPicker() {                       // coloca os controles na posição da cor atual do campo
+  const hx = state[state.edit][picker.g][picker.k], [h, s, v] = hex2hsv(hx);
+  if (h !== null) picker.h = h; picker.s = s; picker.v = v;
+  $('pH').value = picker.h; $('pS').value = picker.s; $('pV').value = picker.v;
+  if (document.activeElement !== $('pHex')) $('pHex').value = hx.toUpperCase();
+  paintPicker();
+  const used = [...new Set(['main', 'aod'].flatMap(sc => COLOR_PATHS.map(([g, k]) => state[sc][g][k].toLowerCase())))];
+  $('pUsed').innerHTML = ''; for (const c of used) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.title = c.toUpperCase(); b.onclick = () => setColor(c); $('pUsed').appendChild(b); }
+}
+function setColor(hx) { state[state.edit][picker.g][picker.k] = hx.toLowerCase(); edited(); }
+function openPicker(g, k, btn) {
+  if (picker.btn === btn) { closePicker(); return; }
+  closePicker(); picker.g = g; picker.k = k; picker.btn = btn; btn.classList.add('open');
+  btn.closest('.row').after(PK); syncPicker();
+}
+function closePicker() { if (picker.btn) picker.btn.classList.remove('open'); picker.g = picker.k = picker.btn = null; PK.remove(); }
+for (const [id, key] of [['pH', 'h'], ['pS', 's'], ['pV', 'v']]) PK.querySelector('#' + id).addEventListener('input', e => {
+  picker[key] = +e.target.value; paintPicker(); const hx = hsv2hex(picker.h, picker.s, picker.v);
+  $('pHex').value = hx.toUpperCase(); state[state.edit][picker.g][picker.k] = hx; syncLink(); save();
+  const b = picker.btn; b.querySelector('i').style.background = hx; b.querySelector('span').textContent = hx.toUpperCase();
+  clearTimeout(timer); timer = setTimeout(regen, 250);
+});
+PK.querySelector('#pH').addEventListener('change', () => syncPicker()); PK.querySelector('#pS').addEventListener('change', () => syncPicker()); PK.querySelector('#pV').addEventListener('change', () => syncPicker());
+PK.querySelector('#pHex').addEventListener('input', e => {
+  let t = e.target.value.trim(); if (!t.startsWith('#')) t = '#' + t;
+  if (/^#[0-9a-fA-F]{6}$/.test(t)) setColor(t); else if (/^#[0-9a-fA-F]{3}$/.test(t)) setColor('#' + [...t.slice(1)].map(c => c + c).join(''));
+});
+PK.querySelector('#pHex').addEventListener('blur', () => syncPicker());
+PK.querySelector('#pOk').onclick = () => closePicker();
 
 const logLines = [];
 function log(msg, cls = '') {
@@ -572,24 +728,20 @@ const st = (id, msg, cls = '') => { const e = $(id); e.textContent = msg; e.clas
 
 function toUI() {
   for (const k of KEYS) { const e = $(k); if (!e) continue; if (e.type === 'checkbox') e.checked = !!state[k]; else e.value = state[k]; }
-  labels();
+  labels(); editorToUI();
 }
 function fromUI() {
   for (const k of KEYS) { const e = $(k); if (!e) continue; state[k] = e.type === 'checkbox' ? e.checked : (e.type === 'range' ? +e.value : e.value); }
-  try { localStorage.setItem('estudio-arco', JSON.stringify(state)); } catch (e) {}
-  labels();
+  save(); labels();
 }
 function labels() {
   $('oSc').textContent = Math.round(state.sc * 100) + '%'; $('oSs').textContent = Math.round(state.ss * 100) + '%';
-  $('oSo').textContent = state.so; $('oAr').textContent = state.ar; $('oAWhite').textContent = Math.round(state.aWhite / 2.55) + '%';
-  $('oASt').textContent = state.aSt + ' px'; $('oAAw').textContent = state.aAw + ' px';
-  $('oColor').textContent = state.color.toUpperCase().slice(1); $('oAColor').textContent = state.aColor.toUpperCase().slice(1);
-  $('aSt').disabled = false;
+  $('oSo').textContent = state.so; $('oAr').textContent = state.ar;
 }
 function params() {
-  return { font: state.font, bold: state.bold, inv: state.inv, minY: state.minY, color: state.color, sc: state.sc, ss: state.ss, so: state.so,
-           ar: state.ar, date2: state.date2, slot: state.slot, batT: [88, 63, 38, 13], shoeImg, anim: state.anim, animData: animCache[state.ar] || null,
-           aod: { color: state.aColor, white: state.aWhite, st: state.aSt, aw: state.aAw, dw: +state.aDw } };
+  syncLink();
+  return { font: state.font, bold: state.bold, sc: state.sc, ss: state.ss, so: state.so, ar: state.ar, date2: state.date2, slot: state.slot,
+           batT: [88, 63, 38, 13], shoeImg, anim: state.anim, animData: animCache[state.ar] || null, main: clone(state.main), aod: clone(state.aod) };
 }
 
 let shoeImg = null, files = null, timer = null, busy = false, again = false;
@@ -626,7 +778,7 @@ async function regen() {
 }
 const schedule = () => { fromUI(); clearTimeout(timer); timer = setTimeout(regen, 250); };
 for (const k of KEYS) { const e = $(k); if (e) e.addEventListener(e.type === 'range' ? 'input' : 'change', schedule); }
-$('bReset').onclick = () => { state = { ...DEF }; toUI(); schedule(); };
+$('bReset').onclick = () => { state = clone(DEF); closePicker(); toUI(); schedule(); };
 
 $('bZip').onclick = async () => {
   if (!files) return;
@@ -685,7 +837,7 @@ $('bSave').onclick = () => { const a = document.createElement('a'); a.href = URL
 
 // ---------- início ----------
 (async () => {
-  toUI(); ready();
+  buildEditor(); toUI(); ready();
   try {
     for (const [fam, style, weight, b64] of FONTS) { const f = new FontFace(fam, `url(data:font/woff2;base64,${b64})`, { style, weight: String(weight) }); await f.load(); document.fonts.add(f); }
     shoeImg = new Image(); shoeImg.src = SHOE; await shoeImg.decode();
@@ -693,7 +845,7 @@ $('bSave').onclick = () => { const a = document.createElement('a'); a.href = URL
     regen();
   } catch (e) { st('sGen', 'Falha ao carregar as fontes: ' + e.message, 'err'); }
 })();
-window.ESTUDIO = { params, setState: s => { Object.assign(state, s); toUI(); }, GEN };
+window.ESTUDIO = { params, state: () => state, setState: s => { merge(state, s); toUI(); }, GEN };
 }
 </script>
 </body>
