@@ -92,8 +92,13 @@
 
   <section>
     <h2>Animação <span style="font-size:12px;color:var(--mut)">(beta)</span></h2>
-    <div class="row chk"><label for="anim">Girar o arco ao acender a tela</label><input type="checkbox" id="anim"></div>
-    <div class="note">O arco dá uma volta, fica parado uns 3 s e repete enquanto a tela estiver acesa. Testado no relógio no Arco Aberto. Com a animação ligada, a espessura do arco na tela acesa fica fixa em 4 px.</div>
+    <div class="row"><label for="animMode">Ao acender a tela</label><select id="animMode">
+      <option value="">Sem animação</option>
+      <option value="giro">Girar (volta em 2,4 s)</option>
+      <option value="rapido">Girar rápido (volta em 1,2 s)</option>
+      <option value="surgir">Surgir (das 3h até as 12h em 0,8 s)</option>
+    </select><span></span></div>
+    <div class="note">A animação acontece, o arco fica parado uns 3 s e ela se repete enquanto a tela estiver acesa. "Girar" e "Surgir" (no ritmo de 1,5 s) já foram testados no relógio; o giro rápido e o surgir em 0,8 s usam o mesmo ritmo de quadros. Com a animação ligada, a espessura do arco na tela acesa fica fixa em 4 px.</div>
     <div class="st" id="sAnim"></div>
   </section>
 
@@ -585,9 +590,9 @@ const GEN = (() => {
 {
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
-const DEF = { font: 'lato', bold: true, sc: 1.12, ss: 1.35, so: 158, ar: 222, date2: true, slot: 'LS20WF0156', anim: false,
+const DEF = { font: 'lato', bold: true, sc: 1.12, ss: 1.35, so: 158, ar: 222, date2: true, slot: 'LS20WF0156', animMode: '',
               main: clone(GEN.DEFAULT_SCREENS.main), aod: clone(GEN.DEFAULT_SCREENS.aod), link: 'none', edit: 'main' };
-const KEYS = ['font', 'bold', 'sc', 'ss', 'so', 'ar', 'date2', 'slot', 'anim'];
+const KEYS = ['font', 'bold', 'sc', 'ss', 'so', 'ar', 'date2', 'slot', 'animMode'];
 const SKEY = 'estudio-arco-v2';
 function merge(d, s) { for (const k of Object.keys(d)) if (s && k in s) { if (d[k] && typeof d[k] === 'object') merge(d[k], s[k]); else if (typeof s[k] === typeof d[k]) d[k] = s[k]; } return d; }
 let state = clone(DEF);
@@ -741,17 +746,19 @@ function labels() {
 function params() {
   syncLink();
   return { font: state.font, bold: state.bold, sc: state.sc, ss: state.ss, so: state.so, ar: state.ar, date2: state.date2, slot: state.slot,
-           batT: [88, 63, 38, 13], shoeImg, anim: state.anim, animData: animCache[state.ar] || null, main: clone(state.main), aod: clone(state.aod) };
+           batT: [88, 63, 38, 13], shoeImg, anim: !!state.animMode, animData: animCache[state.animMode + state.ar] || null, main: clone(state.main), aod: clone(state.aod) };
 }
 
 let shoeImg = null, files = null, timer = null, busy = false, again = false;
 const animCache = {};
+const ANIM_FILE = { giro: 'arco', rapido: 'rapido', surgir: 'surgir' };
 async function loadAnim(r) {
-  if (animCache[r]) return true;
-  st('sAnim', `Baixando a animação do arco (raio ${r})…`);
+  const m = state.animMode, key = m + r;
+  if (animCache[key]) return true;
+  st('sAnim', `Baixando a animação (raio ${r})…`);
   try {
-    const res = await fetch(`anim/arco-${r}.agif`); if (!res.ok) throw new Error('HTTP ' + res.status);
-    animCache[r] = new Uint8Array(await res.arrayBuffer()); return true;
+    const res = await fetch(`anim/${ANIM_FILE[m]}-${r}.agif`); if (!res.ok) throw new Error('HTTP ' + res.status);
+    animCache[key] = new Uint8Array(await res.arrayBuffer()); return true;
   } catch (e) { st('sAnim', 'Não consegui baixar a animação: ' + e.message, 'err'); return false; }
 }
 function drawPrev(cv, src) {
@@ -763,7 +770,7 @@ async function regen() {
   st('sGen', 'Gerando…');
   await new Promise(r => setTimeout(r, 20));
   try {
-    if (state.anim) { if (await loadAnim(state.ar)) st('sAnim', `Animação pronta (raio ${state.ar}), na cor principal.`, 'ok'); } else st('sAnim', '');
+    if (state.animMode) { if (await loadAnim(state.ar)) st('sAnim', `Animação pronta (raio ${state.ar}), na cor do arco.`, 'ok'); } else st('sAnim', '');
     const t0 = performance.now(), r = GEN.generate(params());
     drawPrev($('cvMain'), r.main); drawPrev($('cvAod'), r.aod);
     files = Object.entries(r.files).map(([p, d]) => ({ name: '/' + p, data: d }));
