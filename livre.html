@@ -13,6 +13,8 @@
   .sub { color: var(--mut); font-size: 13px; margin-top: 2px; }
   .sub a { color: var(--y); }
   main { max-width: 980px; margin: 0 auto; padding: 8px 12px 40px; }
+  .prevwrap { position: sticky; top: 0; z-index: 3; background: var(--bg); }
+  .prevwrap .prev { position: static; }
   .prev { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; gap: 10px; justify-content: center; padding: 8px 0; }
   .prev figure { margin: 0; text-align: center; flex: 1; max-width: 300px; }
   .prev canvas { width: 100%; aspect-ratio: 1; border-radius: 50%; background: #000; box-shadow: 0 0 0 3px #333; }
@@ -82,7 +84,7 @@
   .lock { background: #2a2a2a; color: var(--fg); padding: 4px 10px; font-size: 13px; border-radius: 8px; font-weight: 600; }
   .lock.on { background: #5a4500; color: #ffd76a; }
   section.locked .body { opacity: .45; pointer-events: none; }
-  .undo { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; justify-content: center; padding: 6px 0; background: var(--bg); }
+  .undo { display: flex; gap: 8px; justify-content: center; padding: 6px 0; background: var(--bg); }
   .undo button { padding: 8px 14px; font-size: 14px; }
   .dropmsg { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 9; background: #ffd76a; color: #000; font-weight: 700; border-radius: 10px; padding: 10px 14px; box-shadow: 0 4px 14px #0008; display: none; }
   #picker { background: #232323; border: 1px solid #444; border-radius: 10px; padding: 10px; margin: 4px 0 10px; }
@@ -106,11 +108,13 @@
   <div class="btns"><a class="btnlink" href="hayloufun://deeplink">Abrir o Haylou Fun</a></div>
 </header>
 <main>
+  <div class="prevwrap">
   <div class="prev">
     <figure><canvas id="cvMain" width="480" height="480"></canvas><figcaption>Tela acesa · toque para posicionar</figcaption></figure>
     <figure><canvas id="cvAod" width="480" height="480"></canvas><figcaption>Always On</figcaption></figure>
   </div>
   <div class="undo"><button class="sec" id="bUndo" disabled>↶ Desfazer</button><button class="sec" id="bRedo" disabled>↷ Refazer</button></div>
+  </div>
   <div class="st" id="sGen" style="text-align:center">Carregando…</div>
   <div class="dropmsg" id="dropmsg">Toque na prévia para pegar a cor · <u id="dropCancel">cancelar</u></div>
   <div class="note" style="text-align:center">Posicionar ao tocar na tela acesa:</div>
@@ -122,6 +126,12 @@
     <div class="row"><label for="bgZoom">Zoom (%)</label><input type="range" id="bgZoom" min="1" max="3" step="0.01" data-mul="100"><output></output></div>
     <div class="row"><label for="bgOx">Mover para o lado</label><input type="range" id="bgOx" min="-240" max="240" step="1"><output></output></div>
     <div class="row"><label for="bgOy">Mover para cima/baixo</label><input type="range" id="bgOy" min="-240" max="240" step="1"><output></output></div>
+    <div class="note" style="margin-top:10px"><b>Ajuste de cor do fundo</b> (vale também para o fundo do Always On). A tela do relógio costuma mostrar as cores mais fortes e mais quentes que a do celular.</div>
+    <div class="row"><label for="bgTemp">Temperatura (− frio, + quente)</label><input type="range" id="bgTemp" min="-50" max="50" step="1"><output></output></div>
+    <div class="row"><label for="bgBright">Brilho (%)</label><input type="range" id="bgBright" min="0.4" max="1.6" step="0.01" data-mul="100"><output></output></div>
+    <div class="row"><label for="bgSat">Saturação: força das cores (%)</label><input type="range" id="bgSat" min="0" max="2" step="0.01" data-mul="100"><output></output></div>
+    <div class="row"><label for="bgContrast">Contraste (%)</label><input type="range" id="bgContrast" min="0.5" max="1.5" step="0.01" data-mul="100"><output></output></div>
+    <div class="btns"><button class="sec" id="bColorReset">Cores originais</button></div>
     <div class="note">Use uma imagem sem os números e sem a data: o relógio desenha esses por cima.</div>
   </div></section>
 
@@ -661,23 +671,31 @@ const FREE = (() => {
     for (let i = 0; i < on.length; i++) if (on[i]) { if (s < 0) s = i; else if (i - last > gap) { r.push([s, last + 1]); s = i; } last = i; }
     if (s >= 0) r.push([s, last + 1]); return r;
   }
-  function splitDigits(info, band = 0) {
+  // acha os itens de uma fileira (10 números, ou 4 a 5 baterias) e recorta cada um simétrico em volta do próprio centro
+  function splitRow(info, band, want) {
     const { w, h, d, lum, thr, hasAlpha, bands } = info;
-    if (!bands.length) throw new Error('não achei números na imagem (precisa ser fundo preto ou transparente)');
+    if (!bands.length) throw new Error('não achei nada na imagem (precisa ser fundo preto ou transparente)');
     const [y0, y1] = bands[Math.min(band, bands.length - 1)];
     const colOn = new Uint8Array(w);
     for (let xx = 0; xx < w; xx++) { let n = 0; for (let y = y0; y < y1; y++) if (lum[y * w + xx] > thr) n++; colOn[xx] = n > 1; }
     let cols = runs(colOn, 1);
-    while (cols.length > 10) {                       // junta os pedaços mais próximos até sobrarem 10
+    const maxN = Math.max(...want);
+    while (cols.length > maxN) {                       // junta os pedaços mais próximos
       let bi = 0, bg = 1e9; for (let i = 0; i < cols.length - 1; i++) { const g = cols[i + 1][0] - cols[i][1]; if (g < bg) { bg = g; bi = i; } }
       cols.splice(bi, 2, [cols[bi][0], cols[bi + 1][1]]);
     }
-    if (cols.length !== 10) throw new Error(`achei ${cols.length} números nessa fileira; a folha precisa ter 0 a 9 lado a lado`);
+    if (!want.includes(cols.length)) throw new Error(`achei ${cols.length} itens nessa fileira (esperava ${want.join(' ou ')})`);
+    if (want[0] !== 10) {                              // baterias: todas com larguras parecidas (texto de legenda não passa)
+      const ws = cols.map(([a, b]) => b - a).sort((x, y) => x - y), med = ws[ws.length >> 1];
+      if (ws[0] < med * 0.7 || ws[ws.length - 1] > med * 1.3) throw new Error('as baterias dessa fileira têm tamanhos muito diferentes');
+    }
     const boxes = cols.map(([a, b]) => { let t = y1, bt = y0; for (let y = y0; y < y1; y++) for (let xx = a; xx < b; xx++) if (lum[y * w + xx] > thr) { if (y < t) t = y; if (y > bt) bt = y; } return [a, t, b, bt + 1]; });
     const top = Math.min(...boxes.map(b => b[1])), bot = Math.max(...boxes.map(b => b[3])), core = bot - top, pad = Math.round(core * 0.07);
+    const n = boxes.length;
     const out = boxes.map((b, i) => {
-      const l = Math.max(0, i ? Math.round((boxes[i - 1][2] + b[0]) / 2) : b[0] - pad), r = Math.min(w, i < 9 ? Math.round((b[2] + boxes[i + 1][0]) / 2) : b[2] + pad);
-      const L = Math.max(l, b[0] - pad), R = Math.min(r, b[2] + pad), T = Math.max(0, top - pad), B = Math.min(h, bot + pad);
+      const lim = [i ? Math.round((boxes[i - 1][2] + b[0]) / 2) : 0, i < n - 1 ? Math.round((b[2] + boxes[i + 1][0]) / 2) : w];
+      const side = Math.max(0, Math.min(pad, b[0] - lim[0], lim[1] - b[2]));           // mesma sobra dos dois lados
+      const L = b[0] - side, R = b[2] + side, T = Math.max(0, top - pad), B = Math.min(h, bot + pad);
       const c = canvas(R - L, B - T), x = ctx2(c), id = x.createImageData(R - L, B - T);
       for (let yy = T; yy < B; yy++) for (let xx = L; xx < R; xx++) {
         const si = (yy * w + xx) * 4, di = ((yy - T) * (R - L) + (xx - L)) * 4;
@@ -688,8 +706,11 @@ const FREE = (() => {
       }
       x.putImageData(id, 0, 0); return c;
     });
-    return { digits: out, core, pad, bands: bands.length };
+    return { items: out, digits: out, core, pad, bands: bands.length };
   }
+  const splitDigits = (info, band = 0) => splitRow(info, band, [10]);
+  const splitBattery = (info, band = 0) => splitRow(info, band, [4, 5]);
+
   // escala a folha para a altura pedida (altura do número, sem o brilho)
   function scaleDigits(sp, height, opaque) {
     const k = height / sp.core, gs = {};
@@ -704,13 +725,21 @@ const FREE = (() => {
   function fontDigits(height, color) { const sz = sizeFor(s => frob(s, 900), height); return glyphSet('0123456789', frob(sz, 900), sz, hex(color)); }
 
   // ---------- fundo: enquadra a imagem no círculo de 480 px ----------
-  function background(img, zoom, ox, oy, dim) {
+  // F = ajuste de cor do fundo: temp (-50 frio .. +50 quente), bright, sat, contrast (1 = sem mudança)
+  function background(img, zoom, ox, oy, dim, F = {}) {
     const c = canvas(S, S), x = ctx2(c);
     x.fillStyle = '#000'; x.fillRect(0, 0, S, S);
     if (img) {
       const base = S / Math.min(img.width, img.height), k = base * zoom, w = img.width * k, h = img.height * k;
+      const br = F.bright ?? 1, sa = F.sat ?? 1, co = F.contrast ?? 1, t = F.temp ?? 0;
       x.save(); x.beginPath(); x.arc(240, 240, 240, 0, 7); x.clip();
-      x.imageSmoothingQuality = 'high'; x.drawImage(img, 240 - w / 2 + ox, 240 - h / 2 + oy, w, h);
+      if (br !== 1 || sa !== 1 || co !== 1) x.filter = `brightness(${br}) saturate(${sa}) contrast(${co})`;
+      x.imageSmoothingQuality = 'high'; x.drawImage(img, 240 - w / 2 + ox, 240 - h / 2 + oy, w, h); x.filter = 'none';
+      if (t) {                                       // temperatura: puxa vermelho/azul em sentidos opostos
+        const id = x.getImageData(0, 0, S, S), d = id.data, kr = 1 + t / 250, kg = 1 + t / 1000, kb = 1 - t / 250;
+        for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 1] = Math.min(255, d[i + 1] * kg); d[i + 2] = Math.min(255, d[i + 2] * kb); }
+        x.putImageData(id, 0, 0);
+      }
       if (dim) { x.fillStyle = `rgba(0,0,0,${dim})`; x.fillRect(0, 0, S, S); }
       x.restore();
     }
@@ -776,7 +805,14 @@ const FREE = (() => {
     }
     // bateria
     if (E.bat.show) {
-      const bats = batteryIcons(E.bat.h, hex(E.bat.color)); bats.forEach((b, i) => put(`bt_${String(i).padStart(2, '0')}.bin`, b));
+      let bats;
+      if (P.sheets.bat) {                       // folha da bateria: 5 estados (0 a 4 barras) ou 4 (1 a 4); da mais vazia para a mais cheia
+        const it = P.sheets.bat.items.map(c => { const k = E.bat.h / P.sheets.bat.core; return shrink(c, Math.max(1, Math.round(c.width * k)), Math.max(1, Math.round(c.height * k))); });
+        if (P.batRev) it.reverse();
+        const H = Math.max(...it.map(c => c.height)), W = Math.max(...it.map(c => c.width));
+        const pick = it.length === 5 ? it : [it[0], it[0], it[1], it[2], it[3]];
+        bats = pick.map(c => { const o = canvas(W, H); ctx2(o).drawImage(c, Math.floor((W - c.width) / 2), Math.floor((H - c.height) / 2)); return o; });
+      } else bats = batteryIcons(E.bat.h, hex(E.bat.color)); bats.forEach((b, i) => put(`bt_${String(i).padStart(2, '0')}.bin`, b));
       const [X, Y] = clampXY(Math.round(E.bat.x - bats[0].width / 2), Math.round(E.bat.y - bats[0].height / 2), bats[0].width, bats[0].height);
       sc.battery('bt_', X, Y, [88, 63, 38, 13]); ix.drawImage(bats[demo.lvl], X, Y);
     }
@@ -787,18 +823,19 @@ const FREE = (() => {
   function generate(P, demo = GEN.demoValues()) {
     const files = {}, name = P.slot;
     const jw = `dyn/dynamic_app/qjs_wf/JW_${name}/JW_${name}_`, ad = `dyn/dynamic_app/qjs_aod/AOD_${name}/AOD_${name}_`;
-    const bgMain = P.bg.img ? background(P.bg.img, P.bg.zoom, P.bg.ox, P.bg.oy, 0) : null;
+    const F = P.bg;
+    const bgMain = P.bg.img ? background(P.bg.img, P.bg.zoom, P.bg.ox, P.bg.oy, 0, F) : null;
     const main = layout(files, jw, false, P, { bg: bgMain }, demo);
     files[jw + 'thumb.bin'] = toLvgl(shrink(main, 264, 264));
     let bgAod = null;
-    if (P.aod.mode === 'igual') bgAod = bgMain && P.aod.dim ? background(P.bg.img, P.bg.zoom, P.bg.ox, P.bg.oy, P.aod.dim) : bgMain;
-    else if (P.aod.mode === 'outro' && P.aod.img) bgAod = background(P.aod.img, P.aod.zoom, P.aod.ox, P.aod.oy, 0);
+    if (P.aod.mode === 'igual') bgAod = bgMain && P.aod.dim ? background(P.bg.img, P.bg.zoom, P.bg.ox, P.bg.oy, P.aod.dim, F) : bgMain;
+    else if (P.aod.mode === 'outro' && P.aod.img) bgAod = background(P.aod.img, P.aod.zoom, P.aod.ox, P.aod.oy, 0, F);
     const aod = layout(files, ad, true, P, { bg: bgAod }, demo);
     for (const [k, v] of Object.entries(files)) if (crc(v, v.length - 4) !== new DataView(v.buffer).getUint32(v.length - 4, true)) throw new Error('CRC ' + k);
     return { files, main, aod };
   }
 
-  return { generate, sheetInfo, splitDigits, background };
+  return { generate, sheetInfo, splitDigits, splitBattery, background };
 })();
 </script>
 <script>
@@ -813,32 +850,32 @@ const EL = [
   ['min', 'Minutos', ['sheet', 'show', 'h', 'opaque', 'color', 'x', 'y']],
   ['wd', 'Dia da semana', ['show', 'color', 'size', 'weight', 'upper', 'glow', 'x', 'y']],
   ['date', 'Data', ['show', 'color', 'h', 'weight', 'x', 'y']],
-  ['bat', 'Bateria', ['show', 'color', 'h', 'x', 'y']],
+  ['bat', 'Bateria', ['sheet', 'show', 'rev', 'h', 'color', 'x', 'y']],
   ['steps', 'Passos', ['show', 'color', 'h', 'x', 'y']],
   ['bpm', 'Batimentos', ['show', 'color', 'h', 'x', 'y']],
 ];
-const LIM = { hour: [40, 170], min: [40, 170], date: [10, 40], bat: [10, 40], steps: [10, 40], bpm: [10, 40] };
+const LIM = { hour: [40, 170], min: [40, 170], date: [10, 40], bat: [10, 60], steps: [10, 40], bpm: [10, 40] };
 const FIELD = {
-  show: ['Mostrar', 'chk'], opaque: ['Miolo opaco (a imagem de fundo não aparece através)', 'chk'], upper: ['Letras maiúsculas', 'chk'], glow: ['Brilho em volta', 'chk'],
+  show: ['Mostrar', 'chk'], opaque: ['Miolo opaco (a imagem de fundo não aparece através)', 'chk'], upper: ['Letras maiúsculas', 'chk'], rev: ['Folha da mais cheia para a mais vazia', 'chk'], glow: ['Brilho em volta', 'chk'],
   color: ['Cor', 'color'], h: ['Tamanho', 'px'], size: ['Tamanho da letra', 'px', 10, 40], weight: ['Peso', 'sel', [[500, 'Médio'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]],
   x: ['Posição horizontal', 'px', 0, 480], y: ['Posição vertical', 'px', 0, 480],
 };
 const DEF = {
-  slot: 'LS20WF0153', bg: { zoom: 1, ox: 0, oy: 0 }, aod: { mode: 'preto', dim: 0.5, zoom: 1, ox: 0, oy: 0 },
-  band: { hour: 0, min: 0 }, locks: {},
+  slot: 'LS20WF0153', bg: { zoom: 1, ox: 0, oy: 0, temp: 0, bright: 1, sat: 1, contrast: 1 }, aod: { mode: 'preto', dim: 0.5, zoom: 1, ox: 0, oy: 0 },
+  band: { hour: 0, min: 0, bat: 0 }, batRev: false, locks: {},
   el: {
     hour: { show: true, h: 108, opaque: true, color: '#ffa826', x: 240, y: 150 },
     min: { show: true, h: 108, opaque: false, color: '#cdf5ff', x: 240, y: 272 },
     wd: { show: true, color: '#cdf5ff', size: 19, weight: 700, upper: true, glow: true, x: 240, y: 358 },
     date: { show: true, color: '#ffa826', h: 17, weight: 700, x: 240, y: 384 },
-    bat: { show: true, color: '#cdf5ff', h: 18, x: 88, y: 240 },
+    bat: { show: true, rev: false, color: '#cdf5ff', h: 18, x: 88, y: 240 },
     steps: { show: false, color: '#cdf5ff', h: 17, x: 105, y: 300 },
     bpm: { show: false, color: '#cdf5ff', h: 17, x: 345, y: 280 },
   },
 };
 let state = clone(DEF);
-const imgs = { bg: null, hour: null, min: null, aod: null };     // Blobs guardados no IndexedDB
-const decoded = {}, sheets = { hour: null, min: null };
+const imgs = { bg: null, hour: null, min: null, bat: null, aod: null };     // Blobs guardados no IndexedDB
+const decoded = {}, sheets = { hour: null, min: null, bat: null };
 
 // ---------- IndexedDB: imagens e mostradores salvos ----------
 const DB = (() => {
@@ -854,23 +891,24 @@ async function decode(blob) { if (!blob) return null; const u = URL.createObject
 async function refreshImage(k) {
   decoded[k] = await decode(imgs[k]);
   const t = $('th_' + k); if (t) { if (imgs[k]) { t.src = URL.createObjectURL(imgs[k]); t.style.display = 'block'; } else t.style.display = 'none'; }
-  if (k === 'hour' || k === 'min') prepSheet(k);
+  if (k === 'hour' || k === 'min' || k === 'bat') prepSheet(k);
 }
 function prepSheet(k) {
   const st2 = $('ss_' + k), bs = $('band_' + k);
-  sheets[k] = null; if (!decoded[k]) { st2.textContent = 'Sem folha: usa números com fonte, na cor abaixo.'; st2.className = 'st'; bs.parentNode.style.display = 'none'; return; }
+  const split = k === 'bat' ? FREE.splitBattery : FREE.splitDigits, what = k === 'bat' ? 'baterias recortadas' : 'números recortados';
+  sheets[k] = null; if (!decoded[k]) { st2.textContent = k === 'bat' ? 'Sem folha: usa a bateria desenhada, na cor abaixo.' : 'Sem folha: usa números com fonte, na cor abaixo.'; st2.className = 'st'; bs.parentNode.style.display = 'none'; return; }
   try {
     const info = FREE.sheetInfo(decoded[k]);
     bs.innerHTML = info.bands.map((_, i) => `<option value="${i}">${i + 1}ª fileira</option>`).join('');
     bs.parentNode.style.display = info.bands.length > 1 ? '' : 'none';
-    state.band[k] = Math.min(state.band[k], Math.max(0, info.bands.length - 1)); bs.value = state.band[k];
-    try { sheets[k] = FREE.splitDigits(info, state.band[k]); }
-    catch (e) {                                   // tenta as outras fileiras antes de desistir
-      let ok = false;
-      for (let i = 0; i < info.bands.length && !ok; i++) { if (i === state.band[k]) continue; try { sheets[k] = FREE.splitDigits(info, i); state.band[k] = i; bs.value = i; ok = true; } catch (e2) {} }
-      if (!ok) throw e;
-    }
-    st2.textContent = `Folha ok: 10 números recortados${info.bands.length > 1 ? ` (${info.bands.length} fileiras na imagem)` : ''}.`; st2.className = 'st ok';
+    if (state.band[k] >= info.bands.length) state.band[k] = -1;
+    // fileira escolhida pelo usuário; se for automática (-1) ou não der certo, tenta da mais alta para a mais baixa
+    const order = info.bands.map((b, i) => [i, b[1] - b[0]]).sort((x, y) => y[1] - x[1]).map(x => x[0]);
+    const tries = state.band[k] >= 0 ? [state.band[k], ...order.filter(i => i !== state.band[k])] : order;
+    let err = null; sheets[k] = null;
+    for (const i of tries) { try { sheets[k] = split(info, i); state.band[k] = i; bs.value = i; break; } catch (e) { err = err || e; } }
+    if (!sheets[k]) throw err;
+    st2.textContent = `Folha ok: ${sheets[k].items.length} ${what}${info.bands.length > 1 ? ` (${info.bands.length} fileiras na imagem)` : ''}.`; st2.className = 'st ok';
   } catch (e) { st2.textContent = 'Não consegui recortar: ' + e.message; st2.className = 'st err'; }
 }
 
@@ -881,14 +919,14 @@ function buildGroups() {
     const sec = document.createElement('section'); sec.innerHTML = `<h2>${title}<button class="lock" data-lock="${k}">🔓</button></h2><div class="body"></div>`; const BODY = sec.querySelector('.body');
     for (const f of fields) {
       if (f === 'sheet') {
-        BODY.insertAdjacentHTML('beforeend', `<div class="file"><label class="up" for="f_${k}">Folha com 0 a 9</label><input type="file" id="f_${k}" accept="image/*"><button class="sec" id="x_${k}">Tirar</button></div>
+        BODY.insertAdjacentHTML('beforeend', `<div class="file"><label class="up" for="f_${k}">${k === 'bat' ? 'Folha com as baterias (4 ou 5)' : 'Folha com 0 a 9'}</label><input type="file" id="f_${k}" accept="image/*"><button class="sec" id="x_${k}">Tirar</button></div>
           <img class="thumbimg" id="th_${k}"><div class="row" style="display:none"><label for="band_${k}">Usar a fileira</label><select id="band_${k}"></select><span></span></div><div class="st" id="ss_${k}"></div>`);
         continue;
       }
       const [lbl, type, a, b] = FIELD[f], id = `e_${k}_${f}`, row = document.createElement('div');
       if (type === 'chk') { row.className = 'row chk'; row.innerHTML = `<label for="${id}">${lbl}</label><input type="checkbox" id="${id}">`; }
       else if (type === 'sel') { row.className = 'row'; row.innerHTML = `<label for="${id}">${lbl}</label><select id="${id}">${a.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><span></span>`; }
-      else if (type === 'color') { row.className = 'row'; row.innerHTML = `<label>${f === 'color' && (k === 'hour' || k === 'min') ? 'Cor (só para números sem folha)' : lbl}</label><button type="button" class="sw" id="${id}"><i></i><span></span></button><span></span>`; }
+      else if (type === 'color') { row.className = 'row'; row.innerHTML = `<label>${f === 'color' && (k === 'hour' || k === 'min') ? 'Cor (só para números sem folha)' : f === 'color' && k === 'bat' ? 'Cor (só para a bateria desenhada)' : lbl}</label><button type="button" class="sw" id="${id}"><i></i><span></span></button><span></span>`; }
       else { const [mn, mx] = f === 'h' ? LIM[k] : [a, b]; row.className = 'row'; row.innerHTML = `<label for="${id}">${lbl}</label><input type="range" id="${id}" min="${mn}" max="${mx}" step="1"><output></output>`; }
       BODY.appendChild(row);
     }
@@ -903,7 +941,7 @@ function buildGroups() {
       else el.oninput = () => set(+el.value);
     }
     if (fields.includes('sheet')) {
-      $('f_' + k).onchange = async e => { const f = e.target.files[0]; if (!f) return; imgs[k] = f; await DB.set('img_' + k, f); state.band[k] = 0; await refreshImage(k); changed(); e.target.value = ''; };
+      $('f_' + k).onchange = async e => { const f = e.target.files[0]; if (!f) return; imgs[k] = f; await DB.set('img_' + k, f); state.band[k] = -1; await refreshImage(k); changed(); e.target.value = ''; };
       $('x_' + k).onclick = async () => { imgs[k] = null; await DB.del('img_' + k); await refreshImage(k); changed(); };
       $('band_' + k).onchange = e => { state.band[k] = +e.target.value; prepSheet(k); changed(); };
     }
@@ -921,9 +959,10 @@ $('cvMain').addEventListener('pointerdown', e => {
   changed();
 });
 
-const BIND = [['slot', 'slot'], ['bgZoom', 'bg.zoom'], ['bgOx', 'bg.ox'], ['bgOy', 'bg.oy'], ['aodMode', 'aod.mode'], ['aodDim', 'aod.dim'], ['aodZoom', 'aod.zoom'], ['aodOx', 'aod.ox'], ['aodOy', 'aod.oy']];
+const BIND = [['slot', 'slot'], ['bgZoom', 'bg.zoom'], ['bgOx', 'bg.ox'], ['bgOy', 'bg.oy'], ['bgTemp', 'bg.temp'], ['bgBright', 'bg.bright'], ['bgSat', 'bg.sat'], ['bgContrast', 'bg.contrast'], ['aodMode', 'aod.mode'], ['aodDim', 'aod.dim'], ['aodZoom', 'aod.zoom'], ['aodOx', 'aod.ox'], ['aodOy', 'aod.oy']];
 const getp = p => p.split('.').reduce((o, k) => o[k], state), setp = (p, v) => { const ks = p.split('.'), l = ks.pop(); ks.reduce((o, k) => o[k], state)[l] = v; };
 for (const [id, p] of BIND) $(id).addEventListener($(id).tagName === 'SELECT' ? 'change' : 'input', e => { setp(p, e.target.tagName === 'SELECT' ? e.target.value : +e.target.value); changed(); });
+$('bColorReset').onclick = () => { Object.assign(state.bg, { temp: 0, bright: 1, sat: 1, contrast: 1 }); changed(); };
 for (const [k, fid, xid] of [['bg', 'fBg', 'xBg'], ['aod', 'fAod', 'xAod']]) {
   $(fid).onchange = async e => { const f = e.target.files[0]; if (!f) return; imgs[k] = f; await DB.set('img_' + k, f); await refreshImage(k); changed(); e.target.value = ''; };
   $(xid).onclick = async () => { imgs[k] = null; await DB.del('img_' + k); await refreshImage(k); changed(); };
@@ -1046,7 +1085,7 @@ for (const id of ['cvMain', 'cvAod']) $(id).addEventListener('pointerdown', e =>
 
 
 function params() {
-  return { slot: state.slot, bg: { img: decoded.bg, ...state.bg }, aod: { ...state.aod, img: decoded.aod }, el: clone(state.el), sheets: { hour: sheets.hour, min: sheets.min } };
+  return { slot: state.slot, bg: { img: decoded.bg, ...state.bg }, aod: { ...state.aod, img: decoded.aod }, el: clone(state.el), sheets: { hour: sheets.hour, min: sheets.min, bat: sheets.bat }, batRev: state.el.bat.rev };
 }
 const logLines = [];
 function log(msg, cls = '') {
