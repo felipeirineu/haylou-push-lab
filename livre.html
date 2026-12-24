@@ -70,7 +70,33 @@
   .hexrow input[type=text] { flex: 1; min-width: 0; background: #111; color: var(--fg); border: 1px solid #444; border-radius: 8px; height: 36px; padding: 0 8px; font: 15px monospace; text-transform: uppercase; }
   .place { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; } .place button { padding: 7px 10px; font-size: 13px; background: #2a2a2a; color: var(--fg); }
   .place button.on { background: var(--y); color: #000; }
-  #cvMain { cursor: crosshair; touch-action: none; }
+  #cvMain, #cvAod { cursor: crosshair; touch-action: none; }
+  .row.num { grid-template-columns: 1fr auto; row-gap: 2px; }
+  .row.num input[type=range] { grid-column: 1 / -1; }
+  .nctl { display: flex; align-items: center; gap: 4px; }
+  .nctl button { width: 34px; height: 34px; padding: 0; border-radius: 8px; background: #2a2a2a; color: var(--fg); font-size: 18px; line-height: 1; }
+  .nctl input { width: 64px; height: 34px; background: #111; color: var(--fg); border: 1px solid #444; border-radius: 8px; text-align: center; font-size: 16px; padding: 0 4px; -moz-appearance: textfield; }
+  .nctl input::-webkit-outer-spin-button, .nctl input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .nctl small { color: var(--mut); width: 18px; }
+  section h2 { display: flex; align-items: center; justify-content: space-between; }
+  .lock { background: #2a2a2a; color: var(--fg); padding: 4px 10px; font-size: 13px; border-radius: 8px; font-weight: 600; }
+  .lock.on { background: #5a4500; color: #ffd76a; }
+  section.locked .body { opacity: .45; pointer-events: none; }
+  .undo { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; justify-content: center; padding: 6px 0; background: var(--bg); }
+  .undo button { padding: 8px 14px; font-size: 14px; }
+  .dropmsg { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 9; background: #ffd76a; color: #000; font-weight: 700; border-radius: 10px; padding: 10px 14px; box-shadow: 0 4px 14px #0008; display: none; }
+  #picker { background: #232323; border: 1px solid #444; border-radius: 10px; padding: 10px; margin: 4px 0 10px; }
+  #picker .pr { display: grid; grid-template-columns: 74px 1fr 42px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+  #picker input[type=range] { -webkit-appearance: none; appearance: none; height: 18px; border-radius: 9px; }
+  #picker input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid #000; box-shadow: 0 0 0 1px #fff; }
+  #picker .top { display: flex; gap: 8px; align-items: center; }
+  #picker .big { width: 44px; height: 36px; border-radius: 8px; border: 1px solid #666; flex: none; }
+  #picker input[type=text] { flex: 1; min-width: 0; background: #111; color: var(--fg); border: 1px solid #444; border-radius: 8px; height: 36px; padding: 0 10px; font: 16px monospace; text-transform: uppercase; }
+  #picker .used { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  #picker .used button { width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 1px solid #666; }
+  .sw { display: flex; align-items: center; gap: 8px; background: #2a2a2a; border: 1px solid #444; border-radius: 8px; height: 36px; padding: 0 8px; color: var(--fg); font: 13px monospace; width: 100%; justify-content: flex-start; font-weight: 400; }
+  .sw i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid #666; display: inline-block; }
+  .sw.open { outline: 2px solid var(--y); }
 </style>
 </head>
 <body>
@@ -84,34 +110,36 @@
     <figure><canvas id="cvMain" width="480" height="480"></canvas><figcaption>Tela acesa · toque para posicionar</figcaption></figure>
     <figure><canvas id="cvAod" width="480" height="480"></canvas><figcaption>Always On</figcaption></figure>
   </div>
+  <div class="undo"><button class="sec" id="bUndo" disabled>↶ Desfazer</button><button class="sec" id="bRedo" disabled>↷ Refazer</button></div>
   <div class="st" id="sGen" style="text-align:center">Carregando…</div>
+  <div class="dropmsg" id="dropmsg">Toque na prévia para pegar a cor · <u id="dropCancel">cancelar</u></div>
   <div class="note" style="text-align:center">Posicionar ao tocar na tela acesa:</div>
   <div class="place" id="place" style="justify-content:center"></div>
 
   <section>
-    <h2>Fundo</h2>
+    <h2>Fundo<button class="lock" data-lock="bg">🔓</button></h2><div class="body">
     <div class="file"><label class="up" for="fBg">Escolher imagem de fundo</label><input type="file" id="fBg" accept="image/*"><button class="sec" id="xBg">Tirar</button></div>
-    <div class="row"><label for="bgZoom">Zoom</label><input type="range" id="bgZoom" min="1" max="3" step="0.01"><output></output></div>
+    <div class="row"><label for="bgZoom">Zoom (%)</label><input type="range" id="bgZoom" min="1" max="3" step="0.01" data-mul="100"><output></output></div>
     <div class="row"><label for="bgOx">Mover para o lado</label><input type="range" id="bgOx" min="-240" max="240" step="1"><output></output></div>
     <div class="row"><label for="bgOy">Mover para cima/baixo</label><input type="range" id="bgOy" min="-240" max="240" step="1"><output></output></div>
     <div class="note">Use uma imagem sem os números e sem a data: o relógio desenha esses por cima.</div>
-  </section>
+  </div></section>
 
   <div id="groups"></div>
 
   <section>
-    <h2>Always On</h2>
+    <h2>Always On<button class="lock" data-lock="aod">🔓</button></h2><div class="body">
     <div class="row"><label for="aodMode">Fundo do Always On</label><select id="aodMode"><option value="preto">Preto (gasta menos bateria)</option><option value="igual">O mesmo da tela acesa</option><option value="outro">Outra imagem</option></select><span></span></div>
-    <div class="row" id="rDim"><label for="aodDim">Escurecer o fundo</label><input type="range" id="aodDim" min="0" max="0.9" step="0.05"><output></output></div>
+    <div class="row" id="rDim"><label for="aodDim">Escurecer o fundo (%)</label><input type="range" id="aodDim" min="0" max="0.9" step="0.01" data-mul="100"><output></output></div>
     <div id="aodOther">
       <div class="file"><label class="up" for="fAod">Escolher imagem do Always On</label><input type="file" id="fAod" accept="image/*"><button class="sec" id="xAod">Tirar</button></div>
-      <div class="row"><label for="aodZoom">Zoom</label><input type="range" id="aodZoom" min="1" max="3" step="0.01"><output></output></div>
+      <div class="row"><label for="aodZoom">Zoom (%)</label><input type="range" id="aodZoom" min="1" max="3" step="0.01" data-mul="100"><output></output></div>
       <div class="row"><label for="aodOx">Mover para o lado</label><input type="range" id="aodOx" min="-240" max="240" step="1"><output></output></div>
       <div class="row"><label for="aodOy">Mover para cima/baixo</label><input type="range" id="aodOy" min="-240" max="240" step="1"><output></output></div>
     </div>
     <div class="note">Os números, a data e os ícones aparecem nas duas telas, nas mesmas posições.</div>
     <div class="note" id="aodLight"></div>
-  </section>
+  </div></section>
 
   <section>
     <h2>Meus mostradores</h2>
@@ -777,7 +805,7 @@ const FREE = (() => {
 {
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
-function merge(d, s) { for (const k of Object.keys(d)) if (s && k in s) { if (d[k] && typeof d[k] === 'object') merge(d[k], s[k]); else if (typeof s[k] === typeof d[k]) d[k] = s[k]; } return d; }
+function merge(d, s) { if (s && s.locks && d.locks && !Object.keys(d.locks).length) d.locks = { ...s.locks }; for (const k of Object.keys(d)) if (s && k in s) { if (d[k] && typeof d[k] === 'object') merge(d[k], s[k]); else if (typeof s[k] === typeof d[k]) d[k] = s[k]; } return d; }
 
 // elementos: [chave, título, campos]  (x/y = centro do elemento na tela de 480 px)
 const EL = [
@@ -792,12 +820,12 @@ const EL = [
 const LIM = { hour: [40, 170], min: [40, 170], date: [10, 40], bat: [10, 40], steps: [10, 40], bpm: [10, 40] };
 const FIELD = {
   show: ['Mostrar', 'chk'], opaque: ['Miolo opaco (a imagem de fundo não aparece através)', 'chk'], upper: ['Letras maiúsculas', 'chk'], glow: ['Brilho em volta', 'chk'],
-  color: ['Cor', 'color'], h: ['Altura', 'px'], size: ['Tamanho da letra', 'px', 10, 40], weight: ['Peso', 'sel', [[500, 'Médio'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]],
+  color: ['Cor', 'color'], h: ['Tamanho', 'px'], size: ['Tamanho da letra', 'px', 10, 40], weight: ['Peso', 'sel', [[500, 'Médio'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]],
   x: ['Posição horizontal', 'px', 0, 480], y: ['Posição vertical', 'px', 0, 480],
 };
 const DEF = {
   slot: 'LS20WF0153', bg: { zoom: 1, ox: 0, oy: 0 }, aod: { mode: 'preto', dim: 0.5, zoom: 1, ox: 0, oy: 0 },
-  band: { hour: 0, min: 0 },
+  band: { hour: 0, min: 0 }, locks: {},
   el: {
     hour: { show: true, h: 108, opaque: true, color: '#ffa826', x: 240, y: 150 },
     min: { show: true, h: 108, opaque: false, color: '#cdf5ff', x: 240, y: 272 },
@@ -850,19 +878,19 @@ function prepSheet(k) {
 function buildGroups() {
   const G = $('groups');
   for (const [k, title, fields] of EL) {
-    const sec = document.createElement('section'); sec.innerHTML = `<h2>${title}</h2>`;
+    const sec = document.createElement('section'); sec.innerHTML = `<h2>${title}<button class="lock" data-lock="${k}">🔓</button></h2><div class="body"></div>`; const BODY = sec.querySelector('.body');
     for (const f of fields) {
       if (f === 'sheet') {
-        sec.insertAdjacentHTML('beforeend', `<div class="file"><label class="up" for="f_${k}">Folha com 0 a 9</label><input type="file" id="f_${k}" accept="image/*"><button class="sec" id="x_${k}">Tirar</button></div>
+        BODY.insertAdjacentHTML('beforeend', `<div class="file"><label class="up" for="f_${k}">Folha com 0 a 9</label><input type="file" id="f_${k}" accept="image/*"><button class="sec" id="x_${k}">Tirar</button></div>
           <img class="thumbimg" id="th_${k}"><div class="row" style="display:none"><label for="band_${k}">Usar a fileira</label><select id="band_${k}"></select><span></span></div><div class="st" id="ss_${k}"></div>`);
         continue;
       }
       const [lbl, type, a, b] = FIELD[f], id = `e_${k}_${f}`, row = document.createElement('div');
       if (type === 'chk') { row.className = 'row chk'; row.innerHTML = `<label for="${id}">${lbl}</label><input type="checkbox" id="${id}">`; }
       else if (type === 'sel') { row.className = 'row'; row.innerHTML = `<label for="${id}">${lbl}</label><select id="${id}">${a.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><span></span>`; }
-      else if (type === 'color') { row.className = 'row'; row.innerHTML = `<label>${f === 'color' && (k === 'hour' || k === 'min') ? 'Cor (só sem folha)' : lbl}</label><div class="hexrow"><input type="color" id="${id}"><input type="text" id="${id}_t" maxlength="7"></div><span></span>`; }
+      else if (type === 'color') { row.className = 'row'; row.innerHTML = `<label>${f === 'color' && (k === 'hour' || k === 'min') ? 'Cor (só para números sem folha)' : lbl}</label><button type="button" class="sw" id="${id}"><i></i><span></span></button><span></span>`; }
       else { const [mn, mx] = f === 'h' ? LIM[k] : [a, b]; row.className = 'row'; row.innerHTML = `<label for="${id}">${lbl}</label><input type="range" id="${id}" min="${mn}" max="${mx}" step="1"><output></output>`; }
-      sec.appendChild(row);
+      BODY.appendChild(row);
     }
     G.appendChild(sec);
     for (const f of fields) {
@@ -871,7 +899,7 @@ function buildGroups() {
       const set = v => { state.el[k][f] = v; changed(); };
       if (type === 'chk') el.onchange = () => set(el.checked);
       else if (type === 'sel') el.onchange = () => set(+el.value);
-      else if (type === 'color') { el.oninput = () => set(el.value); $(`${el.id}_t`).oninput = e => { let t = e.target.value.trim(); if (!t.startsWith('#')) t = '#' + t; if (/^#[0-9a-f]{6}$/i.test(t)) set(t.toLowerCase()); }; }
+      else if (type === 'color') el.onclick = () => openPicker(() => state.el[k][f], set, el);
       else el.oninput = () => set(+el.value);
     }
     if (fields.includes('sheet')) {
@@ -887,7 +915,7 @@ function buildGroups() {
 }
 let placing = '';
 $('cvMain').addEventListener('pointerdown', e => {
-  if (!placing) return; const r = e.target.getBoundingClientRect();
+  if (!placing || dropping || state.locks[placing]) return; const r = e.target.getBoundingClientRect();
   state.el[placing].x = Math.round((e.clientX - r.left) / r.width * 480); state.el[placing].y = Math.round((e.clientY - r.top) / r.height * 480);
   if (!state.el[placing].show) state.el[placing].show = true;
   changed();
@@ -903,17 +931,119 @@ for (const [k, fid, xid] of [['bg', 'fBg', 'xBg'], ['aod', 'fAod', 'xAod']]) {
 
 function toUI() {
   for (const [id, p] of BIND) $(id).value = getp(p);
-  for (const id of ['bgZoom', 'aodZoom']) $(id).nextElementSibling.textContent = Math.round($(id).value * 100) + '%';
-  for (const id of ['bgOx', 'bgOy', 'aodOx', 'aodOy']) $(id).nextElementSibling.textContent = $(id).value;
-  $('aodDim').nextElementSibling.textContent = Math.round(state.aod.dim * 100) + '%';
   $('rDim').style.display = state.aod.mode === 'igual' ? '' : 'none'; $('aodOther').style.display = state.aod.mode === 'outro' ? '' : 'none';
   for (const [k, , fields] of EL) for (const f of fields) {
     if (f === 'sheet') continue; const type = FIELD[f][1], el = $(`e_${k}_${f}`), v = state.el[k][f];
-    if (type === 'chk') el.checked = v; else if (type === 'color') { el.value = v; if (document.activeElement !== $(`${el.id}_t`)) $(`${el.id}_t`).value = v.toUpperCase(); }
-    else { el.value = v; if (el.nextElementSibling && el.nextElementSibling.tagName === 'OUTPUT') el.nextElementSibling.textContent = v; }
+    if (type === 'chk') el.checked = v; else if (type === 'color') { el.querySelector('i').style.background = v; el.querySelector('span').textContent = v.toUpperCase(); }
+    else el.value = v;
   }
 }
-function changed() { toUI(); saveCur(); clearTimeout(timer); timer = setTimeout(regen, 200); }
+function changed() { toUI(); syncNums(); locksUI(); saveCur(); hist.note(); if (picker.btn) syncPicker(); clearTimeout(timer); timer = setTimeout(regen, 200); }
+
+// ---------- campos numéricos: digitar o valor e botões − / + ----------
+function upgradeRanges() {
+  for (const r of document.querySelectorAll('main input[type=range]')) {
+    if (r.closest('#picker') || r._num) continue;
+    const row = r.closest('.row'), mul = +(r.dataset.mul || 1), out = row.querySelector('output'); if (out) out.remove();
+    row.classList.add('num');
+    const ctl = document.createElement('div'); ctl.className = 'nctl';
+    ctl.innerHTML = `<button type="button" aria-label="diminuir">−</button><input type="number" inputmode="decimal"><button type="button" aria-label="aumentar">+</button>`;
+    row.querySelector('label').after(ctl);
+    const [minus, num, plus] = ctl.children; r._num = num;
+    num.min = r.min * mul; num.max = r.max * mul; num.step = mul > 1 ? 1 : r.step;
+    const push = v => { v = Math.min(+r.max, Math.max(+r.min, v)); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); };
+    num.addEventListener('change', () => { const v = parseFloat(String(num.value).replace(',', '.')); if (!isNaN(v)) push(v / mul); else num.value = Math.round(r.value * mul * 100) / 100; });
+    num.addEventListener('keydown', e => { if (e.key === 'Enter') num.blur(); });
+    const stepv = mul > 1 ? 1 / mul : +r.step || 1;
+    minus.onclick = () => push(+r.value - stepv); plus.onclick = () => push(+r.value + stepv);
+  }
+}
+function syncNums() { for (const r of document.querySelectorAll('main input[type=range]')) if (r._num && document.activeElement !== r._num) { const mul = +(r.dataset.mul || 1); r._num.value = Math.round(r.value * mul * 100) / 100; } }
+
+// ---------- cadeados ----------
+function locksUI() {
+  for (const b of document.querySelectorAll('.lock')) {
+    const on = !!state.locks[b.dataset.lock]; b.textContent = on ? '🔒 Travado' : '🔓'; b.classList.toggle('on', on);
+    b.closest('section').classList.toggle('locked', on);
+  }
+  for (const b of document.querySelectorAll('#place button[data-k]')) if (b.dataset.k) b.disabled = !!state.locks[b.dataset.k];
+  if (placing && state.locks[placing]) { placing = ''; for (const o of document.querySelectorAll('#place button')) o.classList.toggle('on', !o.dataset.k); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('.lock'); if (!b) return; state.locks[b.dataset.lock] = !state.locks[b.dataset.lock]; closePicker(); locksUI(); saveCur(); });
+
+// ---------- desfazer / refazer (guarda a configuração e as imagens) ----------
+const hist = {
+  past: [], future: [], cur: null, t: null, restoring: false,
+  snap() { const st = clone(state); delete st.locks; return { st, imgs: { ...imgs }, key: JSON.stringify(st) + Object.values(imgs).map(b => b ? b.size + ':' + (b.name || '') : '-').join(',') }; },
+  init() { this.cur = this.snap(); this.ui(); },
+  note() { if (this.restoring) return; clearTimeout(this.t); this.t = setTimeout(() => this.commit(), 450); },
+  commit() { const s = this.snap(); if (this.cur && s.key === this.cur.key) return; if (this.cur) this.past.push(this.cur); if (this.past.length > 80) this.past.shift(); this.cur = s; this.future = []; this.ui(); },
+  async go(from, to) {
+    clearTimeout(this.t); this.commit(); if (!from.length) return;
+    to.push(this.cur); this.cur = from.pop(); this.restoring = true;
+    const locks = state.locks; state = merge(clone(DEF), clone(this.cur.st)); state.locks = locks;
+    for (const k of Object.keys(imgs)) if (imgs[k] !== this.cur.imgs[k]) { imgs[k] = this.cur.imgs[k]; if (imgs[k]) await DB.set('img_' + k, imgs[k]); else await DB.del('img_' + k); await refreshImage(k); }
+    changed(); this.restoring = false; this.ui();
+  },
+  ui() { $('bUndo').disabled = !this.past.length && !(this.cur && this.snap().key !== this.cur.key); $('bRedo').disabled = !this.future.length; },
+};
+$('bUndo').onclick = () => hist.go(hist.past, hist.future);
+$('bRedo').onclick = () => hist.go(hist.future, hist.past);
+
+// ---------- seletor de cor (já abre na cor atual) e conta-gotas ----------
+const picker = { get: null, set: null, h: 0, s: 0, v: 0, btn: null };
+const PK = document.createElement('div'); PK.id = 'picker';
+PK.innerHTML = `<div class="top"><div class="big" id="pBig"></div><input type="text" id="pHex" maxlength="7" autocomplete="off" spellcheck="false"><button type="button" class="sec" id="pDrop" title="Conta-gotas">💧</button><button type="button" id="pOk">OK</button></div>
+  <div class="pr"><span>Matiz</span><input type="range" id="pH" min="0" max="360" step="1"><output id="oH"></output></div>
+  <div class="pr"><span>Saturação</span><input type="range" id="pS" min="0" max="100" step="1"><output id="oS"></output></div>
+  <div class="pr"><span>Brilho</span><input type="range" id="pV" min="0" max="100" step="1"><output id="oV"></output></div>
+  <div class="note">Cores já usadas:</div><div class="used" id="pUsed"></div>`;
+const hsv2hex = (h, s, v) => { s /= 100; v /= 100; const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); };
+function hex2hsv(hx) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = null; if (d) h = mx === r ? 60 * (((g - b) / d) % 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4); if (h !== null && h < 0) h += 360;
+  return [h, mx ? d / mx * 100 : 0, mx * 100];
+}
+function paintPicker() {
+  const { h, s, v } = picker; PK.querySelector('#pBig').style.background = hsv2hex(h, s, v);
+  PK.querySelector('#pH').style.background = 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)';
+  PK.querySelector('#pS').style.background = `linear-gradient(90deg,${hsv2hex(h, 0, v)},${hsv2hex(h, 100, v)})`;
+  PK.querySelector('#pV').style.background = `linear-gradient(90deg,#000,${hsv2hex(h, s, 100)})`;
+  PK.querySelector('#oH').textContent = Math.round(h) + '°'; PK.querySelector('#oS').textContent = Math.round(s) + '%'; PK.querySelector('#oV').textContent = Math.round(v) + '%';
+}
+function syncPicker() {                     // põe os três controles na posição da cor atual
+  if (!picker.get) return; const hx = picker.get(), [h, s, v] = hex2hsv(hx);
+  if (h !== null) picker.h = h; picker.s = s; picker.v = v;
+  PK.querySelector('#pH').value = picker.h; PK.querySelector('#pS').value = picker.s; PK.querySelector('#pV').value = picker.v;
+  if (document.activeElement !== PK.querySelector('#pHex')) PK.querySelector('#pHex').value = hx.toUpperCase();
+  paintPicker();
+  const used = [...new Set(Object.values(state.el).map(e => e.color.toLowerCase()))], U = PK.querySelector('#pUsed'); U.innerHTML = '';
+  for (const c of used) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.title = c.toUpperCase(); b.onclick = () => picker.set(c); U.appendChild(b); }
+}
+function openPicker(get, set, btn) {
+  if (picker.btn === btn) { closePicker(); return; }
+  closePicker(); Object.assign(picker, { get, set, btn }); btn.classList.add('open'); btn.closest('.row').after(PK); syncPicker();
+}
+function closePicker() { if (picker.btn) picker.btn.classList.remove('open'); picker.get = picker.set = picker.btn = null; PK.remove(); dropper(false); }
+for (const [id, key] of [['pH', 'h'], ['pS', 's'], ['pV', 'v']]) {
+  PK.querySelector('#' + id).addEventListener('input', e => { picker[key] = +e.target.value; paintPicker(); const hx = hsv2hex(picker.h, picker.s, picker.v); PK.querySelector('#pHex').value = hx.toUpperCase(); picker.set(hx); });
+}
+PK.querySelector('#pHex').addEventListener('input', e => { let t = e.target.value.trim(); if (!t.startsWith('#')) t = '#' + t; if (/^#[0-9a-f]{6}$/i.test(t)) picker.set(t.toLowerCase()); else if (/^#[0-9a-f]{3}$/i.test(t)) picker.set('#' + [...t.slice(1)].map(c => c + c).join('').toLowerCase()); });
+PK.querySelector('#pHex').addEventListener('blur', () => syncPicker());
+PK.querySelector('#pOk').onclick = () => closePicker();
+let dropping = false;
+function dropper(on) { dropping = on; $('dropmsg').style.display = on ? 'block' : 'none'; const b = PK.querySelector('#pDrop'); if (b) b.classList.toggle('on', on); }
+PK.querySelector('#pDrop').onclick = () => dropper(!dropping);
+$('dropCancel').onclick = () => dropper(false);
+for (const id of ['cvMain', 'cvAod']) $(id).addEventListener('pointerdown', e => {
+  if (!dropping || !picker.set) return; e.stopImmediatePropagation();
+  const cv = e.target, r = cv.getBoundingClientRect(), x = Math.round((e.clientX - r.left) / r.width * 480), y = Math.round((e.clientY - r.top) / r.height * 480);
+  const d = cv.getContext('2d').getImageData(Math.max(0, x - 1), Math.max(0, y - 1), 3, 3).data; let R = 0, G = 0, B = 0;
+  for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; }
+  const hx = '#' + [R, G, B].map(v => Math.round(v / 9).toString(16).padStart(2, '0')).join('');
+  picker.set(hx); dropper(false);
+}, true);
+
 
 function params() {
   return { slot: state.slot, bg: { img: decoded.bg, ...state.bg }, aod: { ...state.aod, img: decoded.aod }, el: clone(state.el), sheets: { hour: sheets.hour, min: sheets.min } };
@@ -1039,7 +1169,7 @@ $('bSave').onclick = () => { const a = document.createElement('a'); a.href = URL
     for (const [fam, style, weight, b64] of FONTS) { if (fam !== 'HL-Roboto') continue; const f = new FontFace(fam, `url(data:font/woff2;base64,${b64})`, { style, weight: String(weight) }); await f.load(); document.fonts.add(f); }
     try { const s = await DB.get('state'); if (s) state = merge(clone(DEF), s); for (const k of Object.keys(imgs)) imgs[k] = (await DB.get('img_' + k)) || null; } catch (e) {}
     for (const k of Object.keys(imgs)) await refreshImage(k);
-    toUI(); renderSaved();
+    upgradeRanges(); toUI(); syncNums(); locksUI(); renderSaved(); hist.init();
     window.LIVRE_READY = true; regen();
   } catch (e) { st('sGen', 'Falha ao iniciar: ' + e.message, 'err'); }
 })();
