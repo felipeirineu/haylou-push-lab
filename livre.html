@@ -122,11 +122,14 @@
 
   <section>
     <h2>Fundo<button class="lock" data-lock="bg">🔓</button></h2><div class="body">
+    <div class="row"><label>Cor de fundo (atrás da imagem)</label><button type="button" class="sw" id="bgColor"><i></i><span></span></button><span></span></div>
+    <div class="note">Aparece onde a imagem é transparente (PNG sem fundo) ou quando não há imagem. Preto puro = pixels apagados no relógio.</div>
     <div class="file"><label class="up" for="fBg">Escolher imagem de fundo</label><input type="file" id="fBg" accept="image/*"><button class="sec" id="xBg">Tirar</button></div>
     <div class="row"><label for="bgZoom">Zoom (%)</label><input type="range" id="bgZoom" min="1" max="3" step="0.01" data-mul="100"><output></output></div>
     <div class="row"><label for="bgOx">Mover para o lado</label><input type="range" id="bgOx" min="-240" max="240" step="1"><output></output></div>
     <div class="row"><label for="bgOy">Mover para cima/baixo</label><input type="range" id="bgOy" min="-240" max="240" step="1"><output></output></div>
     <div class="note" style="margin-top:10px"><b>Ajuste de cor do fundo</b> (vale também para o fundo do Always On). A tela do relógio costuma mostrar as cores mais fortes e mais quentes que a do celular.</div>
+    <div class="row chk"><label for="bgKeep">Proteger os tons escuros (o preto não clareia)</label><input type="checkbox" id="bgKeep"></div>
     <div class="row"><label for="bgTemp">Temperatura (− frio, + quente)</label><input type="range" id="bgTemp" min="-50" max="50" step="1"><output></output></div>
     <div class="row"><label for="bgBright">Brilho (%)</label><input type="range" id="bgBright" min="0.4" max="1.6" step="0.01" data-mul="100"><output></output></div>
     <div class="row"><label for="bgSat">Saturação: força das cores (%)</label><input type="range" id="bgSat" min="0" max="2" step="0.01" data-mul="100"><output></output></div>
@@ -728,20 +731,30 @@ const FREE = (() => {
   // F = ajuste de cor do fundo: temp (-50 frio .. +50 quente), bright, sat, contrast (1 = sem mudança)
   function background(img, zoom, ox, oy, dim, F = {}) {
     const c = canvas(S, S), x = ctx2(c);
-    x.fillStyle = '#000'; x.fillRect(0, 0, S, S);
+    x.fillStyle = F.color || '#000000'; x.fillRect(0, 0, S, S);
     if (img) {
       const base = S / Math.min(img.width, img.height), k = base * zoom, w = img.width * k, h = img.height * k;
-      const br = F.bright ?? 1, sa = F.sat ?? 1, co = F.contrast ?? 1, t = F.temp ?? 0;
-      x.save(); x.beginPath(); x.arc(240, 240, 240, 0, 7); x.clip();
-      if (br !== 1 || sa !== 1 || co !== 1) x.filter = `brightness(${br}) saturate(${sa}) contrast(${co})`;
-      x.imageSmoothingQuality = 'high'; x.drawImage(img, 240 - w / 2 + ox, 240 - h / 2 + oy, w, h); x.filter = 'none';
+      const br = F.bright ?? 1, sa = F.sat ?? 1, co = F.contrast ?? 1, t = F.temp ?? 0, keep = F.keepDark ?? true;
+      // a imagem é ajustada sozinha (numa camada à parte) e só depois vai por cima da cor de fundo
+      const L = canvas(S, S), lx = ctx2(L);
+      lx.save(); lx.beginPath(); lx.arc(240, 240, 240, 0, 7); lx.clip();
+      if (br !== 1 || sa !== 1 || co !== 1) lx.filter = `brightness(${br}) saturate(${sa}) contrast(${co})`;
+      lx.imageSmoothingQuality = 'high'; lx.drawImage(img, 240 - w / 2 + ox, 240 - h / 2 + oy, w, h); lx.filter = 'none'; lx.restore();
       if (t) {                                       // temperatura: puxa vermelho/azul em sentidos opostos
-        const id = x.getImageData(0, 0, S, S), d = id.data, kr = 1 + t / 250, kg = 1 + t / 1000, kb = 1 - t / 250;
-        for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 1] = Math.min(255, d[i + 1] * kg); d[i + 2] = Math.min(255, d[i + 2] * kb); }
-        x.putImageData(id, 0, 0);
+        const id = lx.getImageData(0, 0, S, S), d = id.data, kr = t / 250, kg = t / 1000, kb = -t / 250;
+        for (let i = 0; i < d.length; i += 4) {
+          if (!d[i + 3]) continue;
+          // proteger os escuros: abaixo de ~12% de luz nada muda; o efeito cresce até ~45%
+          let f = 1; if (keep) { const l = (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255; f = Math.max(0, Math.min(1, (l - 0.12) / 0.33)); f = f * f * (3 - 2 * f); }
+          d[i] = Math.min(255, d[i] * (1 + kr * f)); d[i + 1] = Math.min(255, d[i + 1] * (1 + kg * f)); d[i + 2] = Math.min(255, d[i + 2] * (1 + kb * f));
+        }
+        lx.putImageData(id, 0, 0);
       }
+      x.save(); x.beginPath(); x.arc(240, 240, 240, 0, 7); x.clip(); x.drawImage(L, 0, 0);
       if (dim) { x.fillStyle = `rgba(0,0,0,${dim})`; x.fillRect(0, 0, S, S); }
       x.restore();
+    } else if (F.color && F.color !== '#000000' && !dim) {
+      // só cor, sem imagem: o fundo é a cor
     }
     return c;
   }
@@ -824,7 +837,8 @@ const FREE = (() => {
     const files = {}, name = P.slot;
     const jw = `dyn/dynamic_app/qjs_wf/JW_${name}/JW_${name}_`, ad = `dyn/dynamic_app/qjs_aod/AOD_${name}/AOD_${name}_`;
     const F = P.bg;
-    const bgMain = P.bg.img ? background(P.bg.img, P.bg.zoom, P.bg.ox, P.bg.oy, 0, F) : null;
+    const solid = F.color && F.color.toLowerCase() !== '#000000';
+    const bgMain = (P.bg.img || solid) ? background(P.bg.img, P.bg.zoom, P.bg.ox, P.bg.oy, 0, F) : null;
     const main = layout(files, jw, false, P, { bg: bgMain }, demo);
     files[jw + 'thumb.bin'] = toLvgl(shrink(main, 264, 264));
     let bgAod = null;
@@ -921,7 +935,7 @@ const FIELD = {
   x: ['Posição horizontal', 'px', 0, 480], y: ['Posição vertical', 'px', 0, 480],
 };
 const DEF = {
-  slot: 'LS20WF0153', bg: { zoom: 1, ox: 0, oy: 0, temp: 0, bright: 1, sat: 1, contrast: 1 }, aod: { mode: 'preto', dim: 0.5, zoom: 1, ox: 0, oy: 0 },
+  slot: 'LS20WF0153', bg: { zoom: 1, ox: 0, oy: 0, temp: 0, bright: 1, sat: 1, contrast: 1, color: '#000000', keepDark: true }, aod: { mode: 'preto', dim: 0.5, zoom: 1, ox: 0, oy: 0 },
   band: { hour: 0, min: 0, bat: 0 }, batRev: false, locks: {},
   el: {
     hour: { show: true, h: 108, opaque: true, color: '#ffa826', x: 240, y: 150 },
@@ -1022,6 +1036,8 @@ $('cvMain').addEventListener('pointerdown', e => {
 const BIND = [['slot', 'slot'], ['bgZoom', 'bg.zoom'], ['bgOx', 'bg.ox'], ['bgOy', 'bg.oy'], ['bgTemp', 'bg.temp'], ['bgBright', 'bg.bright'], ['bgSat', 'bg.sat'], ['bgContrast', 'bg.contrast'], ['aodMode', 'aod.mode'], ['aodDim', 'aod.dim'], ['aodZoom', 'aod.zoom'], ['aodOx', 'aod.ox'], ['aodOy', 'aod.oy']];
 const getp = p => p.split('.').reduce((o, k) => o[k], state), setp = (p, v) => { const ks = p.split('.'), l = ks.pop(); ks.reduce((o, k) => o[k], state)[l] = v; };
 for (const [id, p] of BIND) $(id).addEventListener($(id).tagName === 'SELECT' ? 'change' : 'input', e => { setp(p, e.target.tagName === 'SELECT' ? e.target.value : +e.target.value); changed(); });
+$('bgKeep').onchange = e => { state.bg.keepDark = e.target.checked; changed(); };
+$('bgColor').onclick = () => openPicker(() => state.bg.color, v => { state.bg.color = v; changed(); }, $('bgColor'));
 $('bColorReset').onclick = () => { Object.assign(state.bg, { temp: 0, bright: 1, sat: 1, contrast: 1 }); changed(); };
 for (const [k, fid, xid] of [['bg', 'fBg', 'xBg'], ['aod', 'fAod', 'xAod']]) {
   $(fid).onchange = async e => { const f = e.target.files[0]; if (!f) return; imgs[k] = f; await DB.set('img_' + k, f); await refreshImage(k); changed(); e.target.value = ''; };
@@ -1030,6 +1046,7 @@ for (const [k, fid, xid] of [['bg', 'fBg', 'xBg'], ['aod', 'fAod', 'xAod']]) {
 
 function toUI() {
   for (const [id, p] of BIND) $(id).value = getp(p);
+  $('bgKeep').checked = state.bg.keepDark; $('bgColor').querySelector('i').style.background = state.bg.color; $('bgColor').querySelector('span').textContent = state.bg.color.toUpperCase();
   $('rDim').style.display = state.aod.mode === 'igual' ? '' : 'none'; $('aodOther').style.display = state.aod.mode === 'outro' ? '' : 'none';
   for (const [k, , fields] of EL) for (const f of fields) {
     if (f === 'sheet') continue; const type = FIELD[f][1], el = $(`e_${k}_${f}`), v = state.el[k][f];
@@ -1116,7 +1133,7 @@ function syncPicker() {                     // põe os três controles na posiç
   PK.querySelector('#pH').value = picker.h; PK.querySelector('#pS').value = picker.s; PK.querySelector('#pV').value = picker.v;
   if (document.activeElement !== PK.querySelector('#pHex')) PK.querySelector('#pHex').value = hx.toUpperCase();
   paintPicker();
-  const used = [...new Set(Object.values(state.el).map(e => e.color.toLowerCase()))], U = PK.querySelector('#pUsed'); U.innerHTML = '';
+  const used = [...new Set([...Object.values(state.el).map(e => e.color.toLowerCase()), state.bg.color.toLowerCase()])], U = PK.querySelector('#pUsed'); U.innerHTML = '';
   for (const c of used) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.title = c.toUpperCase(); b.onclick = () => picker.set(c); U.appendChild(b); }
 }
 function openPicker(get, set, btn) {
