@@ -928,7 +928,7 @@ const EL = [
   ['steps', 'Passos', ['show', 'color', 'h', 'x', 'y']],
   ['bpm', 'Batimentos', ['show', 'color', 'h', 'x', 'y']],
 ];
-const LIM = { hour: [40, 170], min: [40, 170], date: [10, 40], bat: [10, 60], steps: [10, 40], bpm: [10, 40] };
+const LIM = { hour: [40, 170], min: [40, 170], date: [10, 40], bat: [10, 220], steps: [10, 40], bpm: [10, 40] };
 const FIELD = {
   show: ['Mostrar', 'chk'], opaque: ['Miolo opaco (a imagem de fundo não aparece através)', 'chk'], upper: ['Letras maiúsculas', 'chk'], rev: ['Folha da mais cheia para a mais vazia', 'chk'], glow: ['Brilho em volta', 'chk'],
   color: ['Cor', 'color'], h: ['Tamanho', 'px'], size: ['Tamanho da letra', 'px', 10, 40], weight: ['Peso', 'sel', [[500, 'Médio'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]],
@@ -1015,7 +1015,8 @@ function buildGroups() {
       else el.oninput = () => set(+el.value);
     }
     if (fields.includes('sheet')) {
-      $('f_' + k).onchange = async e => { const f = e.target.files[0]; if (!f) return; imgs[k] = f; await DB.set('img_' + k, f); state.band[k] = -1; await refreshImage(k); changed(); e.target.value = ''; };
+      $('f_' + k).onchange = async e => { const f = e.target.files[0]; if (!f) return; imgs[k] = f; await DB.set('img_' + k, f); state.band[k] = -1; await refreshImage(k);
+        if (k === 'bat' && sheets.bat) { const it = sheets.bat.items[0], tall = it.height > it.width * 1.2; state.el.bat.h = tall ? 90 : Math.max(state.el.bat.h, 24); } changed(); e.target.value = ''; };
       $('x_' + k).onclick = async () => { imgs[k] = null; await DB.del('img_' + k); await refreshImage(k); changed(); };
       $('band_' + k).onchange = e => { state.band[k] = +e.target.value; prepSheet(k); changed(); };
     }
