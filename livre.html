@@ -838,6 +838,66 @@ const FREE = (() => {
   return { generate, sheetInfo, splitDigits, splitBattery, background };
 })();
 </script>
+<script>/* Exportar / importar "Meus mostradores" (Arco Aberto: localStorage; Mostrador livre: IndexedDB, com as imagens).
+   Um arquivo .json leva tudo, para passar do site para o app e vice-versa. */
+const BACKUP = (() => {
+  const AKEY = 'estudio-arco-salvos';
+  const idb = () => new Promise((res, rej) => { const r = indexedDB.open('mostrador-livre', 1); r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('saved', { keyPath: 'name' }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const all = async () => { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('saved', 'readonly').objectStore('saved').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); };
+  const put = async v => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('saved', 'readwrite'); t.objectStore('saved').put(v); t.oncomplete = res; t.onerror = () => rej(t.error); }); };
+  const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+  const unb64 = async (url, name) => { const b = await (await fetch(url)).blob(); try { return new File([b], name || 'imagem', { type: b.type }); } catch (e) { return b; } };
+  const arco = () => { try { return JSON.parse(localStorage.getItem(AKEY) || '[]'); } catch (e) { return []; } };
+
+  async function exportAll() {
+    const livre = [];
+    for (const it of await all()) {
+      const imgs = {}; for (const [k, b] of Object.entries(it.imgs || {})) if (b) imgs[k] = { name: b.name || k, data: await b64(b) };
+      livre.push({ name: it.name, saved: it.saved, state: it.state, imgs });
+    }
+    const a = arco(), n = a.length + livre.length;
+    if (!n) return 'Nenhum mostrador salvo para exportar.';
+    const blob = new Blob([JSON.stringify({ format: 'estudio-haylou', version: 1, exported: Date.now(), arco: a, livre })], { type: 'application/json' });
+    const el = document.createElement('a'); el.href = URL.createObjectURL(blob);
+    el.download = `meus-mostradores-${new Date().toISOString().slice(0, 10)}.json`; el.click();
+    return `Exportados ${n} mostradores (${a.length} Arco Aberto, ${livre.length} Mostrador livre), ${(blob.size / 1048576).toFixed(1)} MB.`;
+  }
+  async function importFile(file) {
+    let data; try { data = JSON.parse(await file.text()); } catch (e) { throw new Error('esse arquivo não é uma cópia dos mostradores'); }
+    if (!data || data.format !== 'estudio-haylou') throw new Error('esse arquivo não é uma cópia dos mostradores');
+    const cur = arco(), curL = await all();
+    const clash = [...(data.arco || []).filter(x => cur.some(y => y.name.toLowerCase() === x.name.toLowerCase())), ...(data.livre || []).filter(x => curL.some(y => y.name === x.name))];
+    const replace = clash.length ? confirm(`${clash.length} mostrador(es) já existem com o mesmo nome (${clash.slice(0, 3).map(x => '"' + x.name + '"').join(', ')}${clash.length > 3 ? '…' : ''}).\nOK = substituir · Cancelar = manter os dois (o importado ganha "(importado)" no nome)`) : true;
+    let na = 0, nl = 0;
+    for (const it of data.arco || []) {
+      const j = cur.findIndex(y => y.name.toLowerCase() === it.name.toLowerCase());
+      if (j >= 0) { if (replace) cur[j] = it; else cur.unshift({ ...it, name: it.name + ' (importado)' }); } else cur.unshift(it);
+      na++;
+    }
+    if (na) localStorage.setItem(AKEY, JSON.stringify(cur));
+    for (const it of data.livre || []) {
+      const imgs = {}; for (const [k, v] of Object.entries(it.imgs || {})) imgs[k] = await unb64(v.data, v.name);
+      const exists = curL.some(y => y.name === it.name);
+      await put({ name: exists && !replace ? it.name + ' (importado)' : it.name, saved: it.saved, state: it.state, imgs }); nl++;
+    }
+    document.dispatchEvent(new Event('mostradores-importados'));
+    return `Importados ${na + nl} mostradores (${na} Arco Aberto, ${nl} Mostrador livre).`;
+  }
+  // botões na seção "Meus mostradores" de cada página
+  function mount(statusFn) {
+    const box = document.getElementById('savedList'); if (!box) return;
+    const row = document.createElement('div'); row.className = 'btns';
+    row.innerHTML = '<button class="sec" type="button" id="bExport">Exportar todos</button><button class="sec" type="button" id="bImport">Importar cópia</button><input type="file" id="fImport" accept=".json,application/json,text/plain,application/octet-stream" style="display:none">';
+    box.after(row);
+    const note = document.createElement('div'); note.className = 'note'; note.textContent = 'Exportar gera um arquivo com todos os mostradores salvos (Arco Aberto e Mostrador livre, com as imagens). Use para passar do site para o app, ou como cópia de segurança.';
+    row.after(note);
+    row.querySelector('#bExport').onclick = async () => { try { statusFn(await exportAll(), 'ok'); } catch (e) { statusFn('Não consegui exportar: ' + e.message, 'err'); } };
+    row.querySelector('#bImport').onclick = () => row.querySelector('#fImport').click();
+    row.querySelector('#fImport').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { statusFn(await importFile(f), 'ok'); } catch (err) { statusFn('Não consegui importar: ' + err.message, 'err'); } };
+  }
+  return { exportAll, importFile, mount };
+})();
+</script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -1208,7 +1268,7 @@ $('bSave').onclick = () => { const a = document.createElement('a'); a.href = URL
     for (const [fam, style, weight, b64] of FONTS) { if (fam !== 'HL-Roboto') continue; const f = new FontFace(fam, `url(data:font/woff2;base64,${b64})`, { style, weight: String(weight) }); await f.load(); document.fonts.add(f); }
     try { const s = await DB.get('state'); if (s) state = merge(clone(DEF), s); for (const k of Object.keys(imgs)) imgs[k] = (await DB.get('img_' + k)) || null; } catch (e) {}
     for (const k of Object.keys(imgs)) await refreshImage(k);
-    upgradeRanges(); toUI(); syncNums(); locksUI(); renderSaved(); hist.init();
+    upgradeRanges(); toUI(); syncNums(); locksUI(); renderSaved(); hist.init(); BACKUP.mount((m, c) => st('sSaved', m, c)); document.addEventListener('mostradores-importados', () => renderSaved());
     window.LIVRE_READY = true; regen();
   } catch (e) { st('sGen', 'Falha ao iniciar: ' + e.message, 'err'); }
 })();
