@@ -598,7 +598,9 @@ const GEN = (() => {
     return { files, main, aod: aodImg };
   }
 
-  return { generate, demoValues, crc, DIAS, DEFAULT_SCREENS };
+  // peças reaproveitadas pelo Mostrador livre (free.js)
+  const H = { S, DIAS, pyRound, crc, canvas, ctx2, hex, css, bbox, crop, toLvgl, finishJs, frob, inkH, sizeFor, textW, glyphSet, putText, fit, shrink, batteryIcons, shoe, Script };
+  return { generate, demoValues, crc, DIAS, DEFAULT_SCREENS, H };
 })();
 </script>
 <script>
