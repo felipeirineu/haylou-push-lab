@@ -766,6 +766,20 @@ const FREE = (() => {
     return c;
   }
 
+  // fundo opaco: cabeçalho cf=4 (RGB565 LE, sem alfa). Só para a primeira camada, que não tem nada atrás.
+  function toLvgl565(cv) {
+    const w = cv.width, h = cv.height, d = ctx2(cv).getImageData(0, 0, w, h).data;
+    const n = 4 + w * h * 2, pad = (4 - n % 4) % 4, out = new Uint8Array(n + pad + 4), dv = new DataView(out.buffer);
+    dv.setUint32(0, (4 | (w << 10) | (h << 21)) >>> 0, true);
+    for (let i = 0, o = 4; i < w * h; i++, o += 2) {
+      const a = d[i * 4 + 3], r = d[i * 4] * a / 255, g = d[i * 4 + 1] * a / 255, bl = d[i * 4 + 2] * a / 255;   // sobre preto
+      const c = ((r >> 3) << 11) | ((g >> 2) << 5) | (bl >> 3);
+      out[o] = c & 0xFF; out[o + 1] = c >> 8;
+    }
+    dv.setUint32(n + pad, crc(out, n + pad), true);
+    return out;
+  }
+
   // ---------- uma tela (tela acesa ou AOD) ----------
   function layout(files, base, aod, P, T, demo) {
     const sc = new Script(base.replace(/_+$/, '').split('/').pop(), aod);
@@ -775,7 +789,7 @@ const FREE = (() => {
     const statik = (cv, x, y) => { x = Math.round(x); y = Math.round(y); const fn = `s${String(++ns).padStart(2, '0')}.bin`; put(fn, cv); sc.img(fn, x, y); ix.drawImage(cv, x, y); };
     const E = P.el;
 
-    if (T.bg) statik(T.bg, 0, 0);
+    if (T.bg) { const fn = `s${String(++ns).padStart(2, '0')}.bin`; files[base + fn] = toLvgl565(T.bg); sc.img(fn, 0, 0); ix.drawImage(T.bg, 0, 0); }   // fundo opaco
 
     const labels = [];
     const digitsFor = k => P.sheets[k] ? scaleDigits(P.sheets[k], E[k].h, E[k].opaque) : fontDigits(E[k].h, E[k].color);
